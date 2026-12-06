@@ -14,9 +14,31 @@ export interface AppUser {
 
 export type MeetingOutcome = 'Interested' | 'Closed' | 'Not interested';
 
+/** An item (SKU) of the salesman's outlet, as shown in the order picker. */
 export interface Product {
   id: string;
+  name: string; // e.g. "90/100-10 53J Zenova Street Z1"
+  sku: string | null; // e.g. "BKT-001"
+  segment: string | null; // e.g. "Scooter", "Motor Cycle"
+  wheelPosition: string | null;
+  tubeType: string | null; // "TL" / "TT"
+  rimSize: number | null;
+  dealerPrice: number | null; // INR with tax
+}
+
+export interface Outlet {
+  id: string;
   name: string;
+}
+
+/** One order line saved with a visit. unitPrice = dealer price on the day of the visit. */
+export interface OrderLine {
+  productId: string;
+  name: string;
+  sku: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
 }
 
 export interface Client {
@@ -45,6 +67,9 @@ export interface Meeting {
   contactNumber: string | null;
   clientAddress: string | null; // shop address typed by the salesman
   products: string[];
+  order: OrderLine[]; // items ordered with quantity (empty = no order)
+  orderQuantity: number; // total pieces
+  orderTotal: number; // INR
   dealValue: number;
   outcome: MeetingOutcome;
   note: string | null;
@@ -165,6 +190,9 @@ export interface CreateMeetingInput {
   contactNumber: string | null;
   clientAddress?: string | null; // exact shop address typed by the salesman
   productIds: string[];
+  // Order: items of MY outlet x quantity. The server checks the outlet, takes the price from the list,
+  // and sets dealValue to the order total when there is an order.
+  orderItems?: { productId: string; quantity: number }[];
   dealValue: number;
   outcome: MeetingOutcome;
   note: string | null;
@@ -268,6 +296,7 @@ export type UpdateMeetingInput = Partial<
 export interface CreateSalesmanInput {
   name: string;
   phone: string; // any format; server stores +91XXXXXXXXXX
+  outletId: string; // the salesman sees and orders only this outlet's items
 }
 
 export interface ApiErrorBody {

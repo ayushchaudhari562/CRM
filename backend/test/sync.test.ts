@@ -11,7 +11,7 @@ let clients: any[];
 let meetings: any[];
 let doneFor: string[];
 const eqI = (a: string, b: { equals: string }) => a.toLowerCase() === b.equals.toLowerCase();
-const row = (m: any) => ({ ...m, client: clients.find((c) => c.id === m.clientId), salesman: { name: 'Rahul' }, products: [], attachments: [], createdAt: new Date() });
+const row = (m: any) => ({ ...m, client: clients.find((c) => c.id === m.clientId), salesman: { name: 'Rahul' }, products: [], orderItems: (m.orderItems?.create ?? []).map((o: any) => ({ ...o, product: { name: o.productId, sku: null } })), attachments: [], createdAt: new Date() });
 
 beforeEach(() => {
   clients = [];

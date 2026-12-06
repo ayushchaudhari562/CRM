@@ -25,6 +25,16 @@ export const createMeetingBody = {
       contactNumber: nullable(str(20)),
       clientAddress: nullable(str(300)), // typed by the salesman; optional
       productIds: { type: 'array', maxItems: 50, uniqueItems: true, items: id },
+      orderItems: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['productId', 'quantity'],
+          properties: { productId: id, quantity: { type: 'integer', minimum: 1, maximum: 100_000 } },
+        },
+      },
       dealValue: { type: 'number', minimum: 0, maximum: 9_999_999_999 }, // Decimal(12,2)
       outcome: { type: 'string', enum: ['Interested', 'Closed', 'Not interested'] },
       note: nullable(str(2000)),
@@ -68,8 +78,8 @@ export const createSalesmanBody = {
   body: {
     type: 'object',
     additionalProperties: false,
-    required: ['name', 'phone'],
-    properties: { name: str(80, 2), phone: str(20, 10) },
+    required: ['name', 'phone', 'outletId'],
+    properties: { name: str(80, 2), phone: str(20, 10), outletId: id },
   },
 } as const;
 

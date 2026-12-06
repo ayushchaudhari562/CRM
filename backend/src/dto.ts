@@ -39,12 +39,17 @@ export const meetingInclude = {
   client: true,
   salesman: { select: { name: true } },
   products: { select: { name: true } },
+  orderItems: { include: { product: { select: { name: true, sku: true } } }, orderBy: { product: { name: 'asc' } } },
   attachments: true,
 } satisfies Prisma.MeetingInclude;
 
 type MeetingRow = Prisma.MeetingGetPayload<{ include: typeof meetingInclude }>;
 
 export function toMeeting(m: MeetingRow): Meeting {
+  const order = m.orderItems.map((o) => {
+    const unitPrice = Number(o.unitPrice);
+    return { productId: o.productId, name: o.product.name, sku: o.product.sku, quantity: o.quantity, unitPrice, lineTotal: Math.round(unitPrice * o.quantity * 100) / 100 };
+  });
   return {
     id: m.id,
     salesmanId: m.salesmanId,
@@ -55,6 +60,9 @@ export function toMeeting(m: MeetingRow): Meeting {
     contactNumber: m.client.contactNumber,
     clientAddress: m.client.address,
     products: m.products.map((p) => p.name),
+    order,
+    orderQuantity: order.reduce((n, o) => n + o.quantity, 0),
+    orderTotal: Math.round(order.reduce((n, o) => n + o.lineTotal, 0) * 100) / 100,
     dealValue: Number(m.dealValue),
     outcome: OUTCOME_TO_API[m.outcome],
     note: m.note,

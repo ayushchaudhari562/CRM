@@ -9,7 +9,7 @@ import { audit } from '../audit';
 import { revokeAllForUser } from '../sessions';
 import { dayRoute, latestLocations } from '../tracking';
 import { adminFollowUpsQuery, adminMeetingsQuery, adminTargetsQuery, createSalesmanBody, dayRouteQuery, idParam, setTargetBody } from '../schemas';
-import type { AdminFollowUp, AdminOverview, CreateSalesmanInput, FieldStatus, FollowUpScope, MeetingOutcome, SalesmanProgress, SetTargetInput } from '../../../src/types';
+import type { AdminFollowUp, AdminOverview, CreateSalesmanInput, Outlet, FieldStatus, FollowUpScope, MeetingOutcome, SalesmanProgress, SetTargetInput } from '../../../src/types';
 
 /** Today's field status + numbers for every active salesman. Used by overview and monitoring. */
 async function todayProgress(): Promise<SalesmanProgress[]> {
@@ -87,17 +87,24 @@ export async function adminRoutes(app: FastifyInstance) {
 
   app.get('/admin/progress', async () => todayProgress());
 
-  // Add a salesman. They can then log in with OTP on this phone number.
+  // Outlets for the "Add salesman" picker.
+  app.get('/admin/outlets', async (): Promise<Outlet[]> =>
+    prisma.outlet.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+  );
+
+  // Add a salesman (with their outlet). They can then log in with OTP on this phone number.
   app.post<{ Body: CreateSalesmanInput }>('/admin/salesmen', { schema: createSalesmanBody }, async (req) => {
     const name = req.body.name.trim();
     const digits = req.body.phone.replace(/\D/g, '');
     const phone = digits.length === 10 ? normalizePhone('91' + digits) : digits.length === 12 && digits.startsWith('91') ? normalizePhone(digits) : null;
     if (name.length < 2) throw new HttpError(400, 'invalid', 'Enter the full name.');
     if (!phone) throw new HttpError(400, 'invalid', 'Enter a valid 10-digit mobile number.');
+    const outlet = await prisma.outlet.findFirst({ where: { id: req.body.outletId, isActive: true }, select: { id: true } });
+    if (!outlet) throw new HttpError(400, 'invalid', 'Select the outlet.');
     const exists = await prisma.user.findUnique({ where: { phone } });
     if (exists) throw new HttpError(409, 'phone_taken', 'This number is already registered.');
-    const user = await prisma.user.create({ data: { name, phone, role: 'SALESMAN' } });
-    await audit('salesman_added', req.user!.id, { salesmanId: user.id });
+    const user = await prisma.user.create({ data: { name, phone, role: 'SALESMAN', outletId: outlet.id } });
+    await audit('salesman_added', req.user!.id, { salesmanId: user.id, outletId: outlet.id });
     return toAppUser(user);
   });
 

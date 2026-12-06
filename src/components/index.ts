@@ -18,3 +18,5 @@ export * from './VoiceRecorder';
 export * from './TeamMap';
 export * from './OlaMapView';
 export * from './WeeklyRoutePlanCard';
+export * from './OrderPicker';
+export * from './OutletSelect';

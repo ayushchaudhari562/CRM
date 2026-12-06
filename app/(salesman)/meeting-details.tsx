@@ -23,6 +23,8 @@ import {
   VoiceRecorder,
   VOICE_CONTENT_TYPE,
   type VoiceClip,
+  OrderPicker,
+  type Order,
 } from '../../src/components';
 import { useAppStore } from '../../src/store';
 import { crmService } from '../../src/services';
@@ -68,6 +70,8 @@ export default function MeetingDetailsScreen() {
   const [shopAddress, setShopAddress] = useState('');
   const [savedAddress, setSavedAddress] = useState(false); // picked client already has an address
   const [dealValue, setDealValue] = useState('');
+  const [order, setOrder] = useState<Order>({}); // productId -> quantity
+  const hasOrder = Object.keys(order).length > 0;
   const [outcome, setOutcome] = useState<MeetingOutcome>('Interested');
   const [note, setNote] = useState('');
   const [nextChoice, setNextChoice] = useState<'none' | 'tomorrow' | 'date'>('none');
@@ -202,7 +206,8 @@ export default function MeetingDetailsScreen() {
         contactNumber: contactNumber.trim() || null,
         clientAddress: shopAddress.trim() || null,
         productIds: [],
-        dealValue: Number(dealValue.replace(/\D/g, '')) || 0,
+        orderItems: Object.entries(order).map(([productId, quantity]) => ({ productId, quantity })),
+        dealValue: hasOrder ? 0 : Number(dealValue.replace(/\D/g, '')) || 0, // with an order the server uses the order total
         outcome,
         note: note.trim() || null,
         nextVisit: nextVisit?.toISOString() ?? null,
@@ -334,13 +339,17 @@ export default function MeetingDetailsScreen() {
           }
         />
 
-        <Field
-          label="Deal value (₹)"
-          value={dealValue}
-          onChangeText={(v) => setDealValue(v.replace(/\D/g, ''))}
-          keyboardType="number-pad"
-          placeholder="0"
-        />
+        <OrderPicker value={order} onChange={setOrder} disabled={isSubmitting} />
+
+        {hasOrder ? null : (
+          <Field
+            label="Deal value (₹)"
+            value={dealValue}
+            onChangeText={(v) => setDealValue(v.replace(/\D/g, ''))}
+            keyboardType="number-pad"
+            placeholder="0"
+          />
+        )}
 
         <View style={styles.sectionBlock}>
           <Text style={[styles.sectionLabel, { color: theme.colors.muted }]}>Meeting outcome</Text>

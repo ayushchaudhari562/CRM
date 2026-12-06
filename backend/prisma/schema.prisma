@@ -1,5 +1,5 @@
 // Sales Visit CRM - database schema (MVP only).
-// Not in MVP (do not add yet): orders, payments, route plans, leaderboard, fake-GPS detection, card scan, exports.
+// Not in MVP (do not add yet): payments, route plans, leaderboard, fake-GPS detection, card scan, exports.
 //
 // Conventions:
 // - ids are cuid strings (safe to create on the phone for the offline queue).
@@ -49,19 +49,21 @@ enum FollowUpStatus {
 // ---------- People ----------
 
 model User {
-  id         String   @id @default(cuid())
+  id               String    @id @default(cuid())
   // Supabase Auth user id (auth.users.id). Set after the first OTP login.
-  authUserId String?  @unique @db.Uuid
-  name       String
-  phone      String   @unique // E.164, e.g. +919876543210. Used for OTP login.
-  employeeId String?  @unique
-  role       Role     @default(SALESMAN)
-  isActive   Boolean  @default(true) // deactivate instead of delete, to keep history
+  authUserId       String?   @unique @db.Uuid
+  name             String
+  phone            String    @unique // E.164, e.g. +919876543210. Used for OTP login.
+  employeeId       String?   @unique
+  role             Role      @default(SALESMAN)
+  isActive         Boolean   @default(true) // deactivate instead of delete, to keep history
   // WhatsApp reminders: on by default (work app); the salesman can opt out (app or "STOP").
   whatsappOptOut   Boolean   @default(false)
   whatsappOptOutAt DateTime? @db.Timestamptz(3)
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  // Salesman's outlet: they see and order only this outlet's items. Managers have none (they see all).
+  outletId         String?
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
 
   clients       Client[]
   meetings      Meeting[]
@@ -71,6 +73,9 @@ model User {
   locationPings LocationPing[]
   sessions      Session[]
   weeklyPlans   WeeklyPlan[]
+  outlet        Outlet?        @relation(fields: [outletId], references: [id], onDelete: Restrict)
+
+  @@index([outletId])
 }
 
 // ---------- Clients ----------
@@ -95,11 +100,55 @@ model Client {
   @@index([salesmanId, name])
 }
 
+// A showroom. Each salesman belongs to one; each item (SKU) belongs to one.
+model Outlet {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  salesmen User[]
+  products Product[]
+}
+
+// One item (SKU) of one outlet's price list. Never deleted (old visits point to it): switched off instead.
+// Imported from the outlet's price list (src/scripts/importSkus.ts); `name` (the list's description) is the match key.
 model Product {
-  id       String    @id @default(cuid())
-  name     String    @unique
-  isActive Boolean   @default(true)
-  meetings Meeting[] // implicit many-to-many
+  id            String   @id @default(cuid())
+  outletId      String? // null = old item from before outlets (shown to nobody)
+  name          String // e.g. "90/100-10 53J Zenova Street Z1"
+  sku           String? // our short code, e.g. "BKT-001"
+  segment       String? // e.g. "Scooter", "Motor Cycle"
+  wheelPosition String? // "Front", "Rear", "All Position"
+  tubeType      String? // "TL" (tubeless) or "TT" (tube type)
+  rimSize       Int?
+  dealerPrice   Decimal? @db.Decimal(12, 2) // price with tax for the dealer (what the salesman quotes)
+  rcp           Decimal? @db.Decimal(12, 2) // recommended consumer price
+  mrp           Decimal? @db.Decimal(12, 2)
+  isActive      Boolean  @default(true)
+  updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  outlet     Outlet?     @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  meetings   Meeting[] // implicit many-to-many ("items discussed", old visits)
+  orderItems OrderItem[]
+
+  @@unique([outletId, name])
+  @@index([outletId, isActive])
+}
+
+// One line of the order taken in a visit: item x quantity at the dealer price of that day (kept even if the price changes later).
+model OrderItem {
+  id        String  @id @default(cuid())
+  meetingId String
+  productId String
+  quantity  Int
+  unitPrice Decimal @db.Decimal(12, 2)
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([meetingId, productId])
+  @@index([productId])
 }
 
 // ---------- Visits ----------
@@ -137,6 +186,7 @@ model Meeting {
   salesman    User         @relation(fields: [salesmanId], references: [id], onDelete: Restrict)
   client      Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
   products    Product[]
+  orderItems  OrderItem[]
   attachments Attachment[]
   followUps   FollowUp[]
 
@@ -162,22 +212,22 @@ model Attachment {
 // ---------- Follow-ups ----------
 
 model FollowUp {
-  id             String         @id @default(cuid())
-  salesmanId     String
-  clientId       String
-  meetingId      String? // the visit that created it (null if added by hand)
-  type           FollowUpType   @default(VISIT)
-  dueAt          DateTime       @db.Timestamptz(3)
-  status         FollowUpStatus @default(PENDING)
-  whatsappSentAt DateTime?      @db.Timestamptz(3) // reminder delivered to WhatsApp
+  id                String         @id @default(cuid())
+  salesmanId        String
+  clientId          String
+  meetingId         String? // the visit that created it (null if added by hand)
+  type              FollowUpType   @default(VISIT)
+  dueAt             DateTime       @db.Timestamptz(3)
+  status            FollowUpStatus @default(PENDING)
+  whatsappSentAt    DateTime?      @db.Timestamptz(3) // reminder delivered to WhatsApp
   // Reminder job bookkeeping (claim -> send -> retry with backoff -> give up).
-  reminderClaimedAt DateTime? @db.Timestamptz(3) // being sent; older than 5 min = crashed run, retried
-  reminderAttempts  Int       @default(0)
-  reminderNextAt    DateTime? @db.Timestamptz(3) // retry not before
+  reminderClaimedAt DateTime?      @db.Timestamptz(3) // being sent; older than 5 min = crashed run, retried
+  reminderAttempts  Int            @default(0)
+  reminderNextAt    DateTime?      @db.Timestamptz(3) // retry not before
   reminderError     String?
-  reminderFailedAt  DateTime? @db.Timestamptz(3) // gave up (bad number, template rejected, 8 tries)
-  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  reminderFailedAt  DateTime?      @db.Timestamptz(3) // gave up (bad number, template rejected, 8 tries)
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
 
   salesman User     @relation(fields: [salesmanId], references: [id], onDelete: Restrict)
   client   Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -292,8 +342,8 @@ model WeeklyPlan {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @db.Timestamptz(3)
 
-  salesman   User          @relation(fields: [salesmanId], references: [id], onDelete: Cascade)
-  stops      PlannedStop[]
+  salesman User          @relation(fields: [salesmanId], references: [id], onDelete: Cascade)
+  stops    PlannedStop[]
 
   @@unique([salesmanId, date])
   @@index([salesmanId, date])
@@ -311,7 +361,7 @@ model PlannedStop {
   createdAt        DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
 
-  plan             WeeklyPlan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  plan WeeklyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   @@index([planId, status])
 }
