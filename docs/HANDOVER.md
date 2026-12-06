@@ -18,7 +18,7 @@ A sales-visit CRM for a company (Jain Tyres & Automobiles, "JTA"), about 500 sal
 | App | Expo SDK 58, React Native, expo-router, TanStack Query, Zustand | repo root: `app/` (screens), `src/` (components, services, utils, theme, types) |
 | API | Fastify 5, Prisma 7 (adapter-pg), Postgres on Supabase (Sydney pooler) | `backend/` |
 | Tests | `node:test` through `tsx --test` | `backend/test/` (95 tests) |
-| Hosting | Render web service, deploys the **`main`** branch, root `backend`, build `npm ci && npx prisma generate && npx prisma migrate deploy`, start `npm start` | https://crm-501r.onrender.com |
+| Hosting | Render web service, deploys the **`main`** branch, root `backend`, build `npm ci && npx prisma generate && npx prisma migrate deploy`, start `npm start` | https://crm-4wpr.onrender.com |
 | Files | Supabase Storage, private bucket `visit-files` (voice notes, selfies) | `backend/src/storage.ts` |
 | Maps | Ola Maps vector tiles drawn by MapLibre in a WebView | `src/components/OlaMapView.tsx`, key in EAS env `EXPO_PUBLIC_MAP_KEY` |
 | Builds | EAS (Expo) project `@ayush_chaudhari/sales-crm`, channel `preview` | `eas.json`, `app.json` |
@@ -77,7 +77,7 @@ npx expo start                                    # app in Expo Go / emulator (s
 ## 7. Shipping changes to phones
 - **JavaScript-only changes** (screens, logic): over-the-air update, no new APK:
   `npx eas-cli update --channel preview --environment preview --platform android --message "..."`
-  then check the bundle really contains the server URL (`grep -c crm-501r.onrender.com dist/_expo/static/js/android/*.hbc` must be 1).
+  then check the bundle really contains the server URL (`grep -c crm-4wpr.onrender.com dist/_expo/static/js/android/*.hbc` must be 1).
   Installed apps pick it up after being opened twice.
 - **Native changes** (a new native library, icon, permissions, app name): a new APK, `npx eas-cli build -p android --profile preview`.
   The current APK is version **1.0.1** (versionCode 2). Only APKs of the same version receive the update, so never publish
