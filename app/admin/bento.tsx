@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { MapPin, Search, X } from 'lucide-react-native';
 import { useTheme, fonts } from '../../src/theme';
-import { Button, Field, LoadingView, ErrorView, VoicePlayer } from '../../src/components';
+import { Button, Field, LoadingView, ErrorView, VoicePlayer, OutletSelect } from '../../src/components';
 import { APP_NAME } from '../../src/config';
 import { crmService } from '../../src/services';
 import { formatDay, formatINR, formatINRShort, timeAgo } from '../../src/utils/format';
@@ -32,6 +32,7 @@ export default function AdminWebBentoScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newSalesmanName, setNewSalesmanName] = useState('');
   const [newSalesmanPhone, setNewSalesmanPhone] = useState('');
+  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string | null>(null);
   const [addError, setAddError] = useState('');
 
   const qc = useQueryClient();
@@ -683,6 +684,8 @@ export default function AdminWebBentoScreen() {
               placeholder="98765 43210"
             />
 
+            <OutletSelect value={newSalesmanOutlet} onChange={setNewSalesmanOutlet} />
+
             {addError ? (
               <Text
                 accessibilityRole="alert"
@@ -694,7 +697,11 @@ export default function AdminWebBentoScreen() {
             <Button
               title="Add Salesman"
               loading={addSalesman.isPending}
-              onPress={() => addSalesman.mutate({ name: newSalesmanName, phone: newSalesmanPhone })}
+              onPress={() =>
+                newSalesmanOutlet
+                  ? addSalesman.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletId: newSalesmanOutlet })
+                  : setAddError('Select the outlet.')
+              }
               variant="danger"
               size="normal"
             />

@@ -10,6 +10,7 @@ import type {
   Meeting,
   MeetingOutcome,
   Product,
+  Outlet,
   SalesmanHome,
   SalesmanProgress,
   AdminFollowUp,
@@ -246,6 +247,7 @@ export const crmService = {
       `/admin/salesmen/${encodeURIComponent(salesmanId)}/route${date ? `?date=${date}` : ''}`,
     ),
   getMeeting: (id: string) => request<Meeting>(`/admin/meetings/${encodeURIComponent(id)}`),
+  getOutlets: () => request<Outlet[]>('/admin/outlets'),
   addSalesman: (input: CreateSalesmanInput) =>
     request<AppUser>('/admin/salesmen', { method: 'POST', body: input }),
   deactivateSalesman: (id: string) =>

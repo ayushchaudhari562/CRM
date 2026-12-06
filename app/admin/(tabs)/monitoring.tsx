@@ -27,7 +27,7 @@ import {
   Plus,
 } from 'lucide-react-native';
 import { useTheme, fonts } from '../../../src/theme';
-import { LoadingView, ErrorView, Button, Field } from '../../../src/components';
+import { LoadingView, ErrorView, Button, Field, OutletSelect } from '../../../src/components';
 import { crmService } from '../../../src/services';
 import type { FieldStatus, SalesmanProgress } from '../../../src/types';
 import { formatINR, formatTime, initialOf, timeAgo } from '../../../src/utils/format';
@@ -45,6 +45,7 @@ export default function AdminLiveMonitoringScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newSalesmanName, setNewSalesmanName] = useState('');
   const [newSalesmanPhone, setNewSalesmanPhone] = useState('');
+  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string | null>(null);
   const [addError, setAddError] = useState('');
 
   const {
@@ -103,8 +104,12 @@ export default function AdminLiveMonitoringScreen() {
       setAddError('Enter a valid 10-digit mobile number.');
       return;
     }
+    if (!newSalesmanOutlet) {
+      setAddError('Select the outlet.');
+      return;
+    }
     setAddError('');
-    addSalesmanMutation.mutate({ name: newSalesmanName, phone: newSalesmanPhone });
+    addSalesmanMutation.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletId: newSalesmanOutlet });
   };
 
   const handleDeleteSalesman = (s: SalesmanProgress) => {
@@ -576,6 +581,8 @@ export default function AdminLiveMonitoringScreen() {
               placeholder="e.g. 98765 43210"
               maxLength={10}
             />
+
+            <OutletSelect value={newSalesmanOutlet} onChange={setNewSalesmanOutlet} />
 
             {addError ? (
               <Text

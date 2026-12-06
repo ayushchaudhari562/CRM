@@ -109,6 +109,27 @@ export default function AdminMeetingReportScreen() {
             <Text style={[styles.label, muted]}>Deal value</Text>
             <Text style={[styles.value, text]}>{formatINR(m.dealValue)}</Text>
           </View>
+          {m.order.length ? (
+            <View style={styles.gap8}>
+              <Text style={[styles.label, muted]}>Order (dealer price)</Text>
+              {m.order.map((o) => (
+                <View key={o.productId} style={styles.rowBetween}>
+                  <Text style={[styles.label, text, styles.flex1]}>
+                    {o.name}
+                    {'\n'}
+                    <Text style={muted}>
+                      {o.quantity} × {formatINR(o.unitPrice)}
+                    </Text>
+                  </Text>
+                  <Text style={[styles.value, text]}>{formatINR(o.lineTotal)}</Text>
+                </View>
+              ))}
+              <View style={styles.rowBetween}>
+                <Text style={[styles.value, text]}>Total: {m.orderQuantity} pcs</Text>
+                <Text style={[styles.value, { color: theme.colors.accent }]}>{formatINR(m.orderTotal)}</Text>
+              </View>
+            </View>
+          ) : null}
           {m.products.length ? (
             <View style={styles.chips}>
               {m.products.map((p) => (

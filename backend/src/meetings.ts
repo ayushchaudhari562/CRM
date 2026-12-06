@@ -20,8 +20,9 @@ async function findExisting(salesmanId: string, clientRequestId: string): Promis
   return m && toMeeting(m);
 }
 
-/** Idempotent: the same clientRequestId always gives back the same meeting. */
-export async function saveMeeting(salesmanId: string, b: CreateMeetingInput): Promise<{ meeting: Meeting; created: boolean }> {
+/** Idempotent: the same clientRequestId always gives back the same meeting.
+ *  outletId = the salesman's outlet: order items must be from it (null = no outlet, so no order). */
+export async function saveMeeting(salesmanId: string, b: CreateMeetingInput, outletId: string | null = null): Promise<{ meeting: Meeting; created: boolean }> {
   const name = b.clientName.trim();
   const businessType = b.businessType.trim();
   if (!name || !businessType) throw new HttpError(400, 'invalid', 'Client name and business type are required.');
@@ -40,6 +41,19 @@ export async function saveMeeting(salesmanId: string, b: CreateMeetingInput): Pr
 
   const existing = await findExisting(salesmanId, b.clientRequestId);
   if (existing) return { meeting: existing, created: false };
+
+  // Order: every item must be from MY outlet. The price comes from the list (never from the phone).
+  // An item switched off after it was picked (new price list, visit synced later) is still accepted.
+  const wanted = b.orderItems ?? [];
+  if (new Set(wanted.map((o) => o.productId)).size !== wanted.length) throw new HttpError(400, 'invalid', 'An item is in the order twice.');
+  const listed =
+    wanted.length && outletId
+      ? await prisma.product.findMany({ where: { id: { in: wanted.map((o) => o.productId) }, outletId }, select: { id: true, dealerPrice: true } })
+      : [];
+  if (listed.length !== wanted.length) throw new HttpError(400, 'item_not_allowed', "Some items are not in your outlet's list. Remove them and try again.");
+  const price = new Map(listed.map((p) => [p.id, Number(p.dealerPrice ?? 0)]));
+  const orderLines = wanted.map((o) => ({ productId: o.productId, quantity: o.quantity, unitPrice: price.get(o.productId)! }));
+  const orderTotal = Math.round(orderLines.reduce((n, o) => n + o.unitPrice * o.quantity, 0) * 100) / 100;
 
   const now = Date.now();
   const checkInAt = phoneTime(b.checkInAt, now);
@@ -84,11 +98,12 @@ export async function saveMeeting(salesmanId: string, b: CreateMeetingInput): Pr
           checkInAddress: b.location?.address?.trim() || null,
           checkOutAt,
           outcome: OUTCOME_TO_DB[b.outcome],
-          dealValue: b.dealValue,
+          dealValue: orderLines.length ? orderTotal : b.dealValue, // with an order, the deal value is the order total
           note: b.note?.trim() || null,
           nextVisitAt,
           whatsappReminder: b.whatsappReminder,
           products: { connect: b.productIds.map((id) => ({ id })) },
+          orderItems: { create: orderLines },
           selfieUrl: b.selfiePath ?? null, // column holds the storage path
           voiceNoteUrl: b.voiceNote?.path ?? null,
           voiceNoteSeconds: b.voiceNote?.seconds ?? null,

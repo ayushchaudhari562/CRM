@@ -14,7 +14,7 @@ import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X, LogOut } from 'lucide-react-native';
 import { useTheme, fonts } from '../../../src/theme';
-import { TickRing, Button, Field, LoadingView, ErrorView } from '../../../src/components';
+import { TickRing, Button, Field, LoadingView, ErrorView, OutletSelect } from '../../../src/components';
 import { crmService } from '../../../src/services';
 import type { AdminOverview } from '../../../src/types';
 import { useAppStore } from '../../../src/store';
@@ -27,6 +27,7 @@ export default function AdminHomeScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newSalesmanName, setNewSalesmanName] = useState('');
   const [newSalesmanPhone, setNewSalesmanPhone] = useState('');
+  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string | null>(null);
   const [addError, setAddError] = useState('');
   const qc = useQueryClient();
   const addSalesman = useMutation({
@@ -67,7 +68,9 @@ export default function AdminHomeScreen() {
   }
 
   const handleAddSalesman = () =>
-    addSalesman.mutate({ name: newSalesmanName, phone: newSalesmanPhone });
+    newSalesmanOutlet
+      ? addSalesman.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletId: newSalesmanOutlet })
+      : setAddError('Select the outlet.');
   const targetPct = overview.visitsTarget
     ? Math.round((overview.visitsDone / overview.visitsTarget) * 100)
     : 0;
@@ -263,6 +266,8 @@ export default function AdminHomeScreen() {
               keyboardType="phone-pad"
               placeholder="98765 43210"
             />
+
+            <OutletSelect value={newSalesmanOutlet} onChange={setNewSalesmanOutlet} />
 
             {addError ? (
               <Text

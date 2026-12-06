@@ -10,7 +10,7 @@ import { createUpload, withFileUrls } from '../storage';
 import { savePings } from '../tracking';
 import { audit } from '../audit';
 import { MEETING_FIELD_GROUP, SALESMAN_EDITABLE } from '../../../src/config';
-import type { ClientDetail, CreateMeetingInput, FollowUpScope, CreateUploadInput, LocationPingsInput, PunchInput, SalesmanHome, SetMyTargetInput, SyncInput, SyncResult, UpdateFollowUpInput, UpdateMeetingInput } from '../../../src/types';
+import type { ClientDetail, CreateMeetingInput, Product, FollowUpScope, CreateUploadInput, LocationPingsInput, PunchInput, SalesmanHome, SetMyTargetInput, SyncInput, SyncResult, UpdateFollowUpInput, UpdateMeetingInput } from '../../../src/types';
 
 export async function salesmanRoutes(app: FastifyInstance) {
   app.addHook('onRequest', authenticate);
@@ -172,12 +172,20 @@ export async function salesmanRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get('/products', async () => {
-    return prisma.product.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  // Items of MY outlet only (no outlet set = none).
+  app.get('/products', async (req): Promise<Product[]> => {
+    const outletId = req.user!.outletId;
+    if (!outletId) return [];
+    const rows = await prisma.product.findMany({
+      where: { outletId, isActive: true },
+      select: { id: true, name: true, sku: true, segment: true, wheelPosition: true, tubeType: true, rimSize: true, dealerPrice: true },
+      orderBy: [{ segment: 'desc' }, { rimSize: 'asc' }, { name: 'asc' }],
+    });
+    return rows.map((p) => ({ ...p, dealerPrice: p.dealerPrice === null ? null : Number(p.dealerPrice) }));
   });
 
   app.post<{ Body: CreateMeetingInput }>('/me/meetings', { schema: createMeetingBody }, async (req) => {
-    const [meeting] = await withFileUrls([(await saveMeeting(req.user!.id, req.body)).meeting]);
+    const [meeting] = await withFileUrls([(await saveMeeting(req.user!.id, req.body, req.user!.outletId)).meeting]);
     return meeting;
   });
 
@@ -187,7 +195,7 @@ export async function salesmanRoutes(app: FastifyInstance) {
     const results: SyncResult[] = [];
     for (const input of req.body.meetings) {
       try {
-        const { meeting, created } = await saveMeeting(req.user!.id, input);
+        const { meeting, created } = await saveMeeting(req.user!.id, input, req.user!.outletId);
         results.push({ clientRequestId: input.clientRequestId, status: created ? 'created' : 'duplicate', meeting });
       } catch (e) {
         const known = e instanceof HttpError ? e : (e as { code?: string }).code === 'P2025' ? new HttpError(400, 'invalid', 'A product no longer exists.') : null;
