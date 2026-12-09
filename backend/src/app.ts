@@ -8,6 +8,7 @@ import { toAppUser } from './dto';
 import { salesmanRoutes } from './routes/salesman';
 import { adminRoutes } from './routes/admin';
 import { devLoginRoutes } from './devLogin';
+import { PRIVACY_HTML } from './privacy';
 import { otpRoutes } from './otp';
 
 export function buildApp({ logger = true } = {}) {
@@ -67,6 +68,9 @@ export function buildApp({ logger = true } = {}) {
   });
 
   app.get('/health', async () => ({ ok: true }));
+
+  // Public page the App Store / Play Store ask for (no login).
+  app.get('/privacy', async (_req, reply) => reply.type('text/html; charset=utf-8').send(PRIVACY_HTML));
 
   // Any logged-in user: who am I (role comes from our DB).
   app.get('/me', { onRequest: authenticate }, async (req) => toAppUser(req.user!));
