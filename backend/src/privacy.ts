@@ -1,7 +1,7 @@
 // Privacy policy page, served at GET /privacy (the App Store and Play Store need a public link).
 // Written to match what the app really does. If the app collects something new, update this page too.
-// CONTACT_EMAIL: replace with the company's real contact address before this goes live.
-const CONTACT_EMAIL = 'CONTACT-EMAIL-TO-BE-FILLED';
+// CONTACT_EMAIL is shown to the public on this page. Change it here if the company wants another address.
+const CONTACT_EMAIL = 'baidp707@gmail.com';
 
 export const PRIVACY_HTML = `<!doctype html>
 <html lang="en">

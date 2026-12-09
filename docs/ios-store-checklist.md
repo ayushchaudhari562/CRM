@@ -21,8 +21,8 @@ Realistic time after Apple activates the account: build and TestFlight 1–2 day
 - EAS `production` environment filled with the 4 public app settings (API URL, Supabase URL / publishable key, map key). It was empty, so a store build would not have known the server. `EXPO_PUBLIC_DEV_LOGIN` was NOT copied (unused by the app).
 
 ## 3. Still open (owner decisions)
-- **Bundle ID**: `com.jaintyres.jta` is my suggestion. It can never change once the app exists in App Store Connect. Change it in `app.json` before step 2 if the client wants another.
-- **Contact e-mail** for `/privacy` (`CONTACT_EMAIL` in `backend/src/privacy.ts` is a placeholder). The page must not go live with the placeholder.
+- **Bundle ID**: `com.jaintyres.jta` **confirmed by the owner (9 Dec 2026)**. It can never change once the app exists in App Store Connect.
+- **Contact e-mail** for `/privacy`: set to the address the owner gave (`CONTACT_EMAIL` in `backend/src/privacy.ts`); it is shown publicly. Merge this branch to `main` (Render deploys) to put the page live, then check `https://crm-4wpr.onrender.com/privacy`.
 - **Demo login for Apple's reviewer** (also needed for external TestFlight beta review): **built (option A)** on branch `feature/demo-login` (d2ef500, tested, NOT merged / deployed). One salesman number with a fixed code, no WhatsApp message, never a manager.
   To use it: merge that branch to `main` (Render deploys), a manager adds a demo salesman in the app (pick a number that is not `+9190000xxxxx`),
   then set `DEMO_LOGIN_PHONE` + `DEMO_LOGIN_OTP` on Render and put both in the App Review notes. After the review, remove both settings and deactivate the demo salesman.
