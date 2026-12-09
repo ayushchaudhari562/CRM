@@ -23,15 +23,16 @@ Realistic time after Apple activates the account: build and TestFlight 1–2 day
 ## 3. Still open (owner decisions)
 - **Bundle ID**: `com.jaintyres.jta` is my suggestion. It can never change once the app exists in App Store Connect. Change it in `app.json` before step 2 if the client wants another.
 - **Contact e-mail** for `/privacy` (`CONTACT_EMAIL` in `backend/src/privacy.ts` is a placeholder). The page must not go live with the placeholder.
-- **Demo login for Apple's reviewer** (also needed for external TestFlight beta review). The app logs in with a WhatsApp code the reviewer cannot receive. Not built yet, because it is a fixed-code login on the production server. Options:
-  - A. One fixed demo SALESMAN number + fixed code (env `DEMO_LOGIN_PHONE` / `DEMO_LOGIN_OTP`, accepts only that one number, no real data visible because a salesman sees only own data). Manager screens shown through screenshots / review notes. Small and safe.
-  - B. Also a demo MANAGER limited to demo data. The reviewer can use every screen, but every manager route needs a demo filter. Bigger change.
-  - Recommendation: A first.
+- **Demo login for Apple's reviewer** (also needed for external TestFlight beta review): **built (option A)** on branch `feature/demo-login` (d2ef500, tested, NOT merged / deployed). One salesman number with a fixed code, no WhatsApp message, never a manager.
+  To use it: merge that branch to `main` (Render deploys), a manager adds a demo salesman in the app (pick a number that is not `+9190000xxxxx`),
+  then set `DEMO_LOGIN_PHONE` + `DEMO_LOGIN_OTP` on Render and put both in the App Review notes. After the review, remove both settings and deactivate the demo salesman.
+  Reviewer's visits stay in the database (data is kept for life), so use obviously fake client names.
+  Option B (a demo manager limited to demo data) was not built: it needs a demo filter on every manager route.
 - **Unlisted App request** (Apple form, after the first build is in review) and the **authorization letter** from the client for using the "JTA" / company name with an Individual account.
 - **Account type**: Individual shows the client's personal name as seller. Can be converted to Organization later through Apple support.
 
 ## 4. Known iOS gaps in the app
-- **Next-visit "Pick date" is Android only** (it uses the Android calendar dialog). On iPhone a salesman can pick only None / Tomorrow. The manager does not use this screen. Needs a small iOS date picker before salesmen use iPhones.
+- **Next-visit "Pick date"**: Android uses its native dialogs; iPhone now shows a date + time spinner on the form (Cancel / Done). Written and type-checked, **not run on an iPhone yet**: test it on the first TestFlight build.
 - Android APK users and iPhone users share one server and one database, so no backend change is needed for iOS.
 - Apple's "delete account in the app" rule applies to apps with sign-up. JTA has none (managers add people), so it does not apply.
 

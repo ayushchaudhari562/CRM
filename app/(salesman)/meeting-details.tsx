@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { ChevronLeft, Check, CalendarDays } from 'lucide-react-native';
 import { z } from 'zod';
 import { useTheme, fonts } from '../../src/theme';
@@ -50,7 +50,7 @@ function tomorrowAt11(): Date {
   return d;
 }
 
-const CAN_PICK_DATE = Platform.OS === 'android'; // native calendar dialog
+const CAN_PICK_DATE = Platform.OS === 'android' || Platform.OS === 'ios'; // Android: native dialogs. iPhone: picker shown on the form
 
 export default function MeetingDetailsScreen() {
   const { theme } = useTheme();
@@ -76,6 +76,7 @@ export default function MeetingDetailsScreen() {
   const [note, setNote] = useState('');
   const [nextChoice, setNextChoice] = useState<'none' | 'tomorrow' | 'date'>('none');
   const [nextVisit, setNextVisit] = useState<Date | null>(null);
+  const [iosPicker, setIosPicker] = useState<Date | null>(null); // iPhone only: date being picked (null = picker closed)
   const [whatsappReminder, setWhatsappReminder] = useState(true);
   const [voice, setVoice] = useState<VoiceClip | null>(null);
   // Uploaded once: pressing Submit again after an error does not upload the same file twice.
@@ -146,6 +147,7 @@ export default function MeetingDetailsScreen() {
   // Calendar first, then the time (Android dialogs). Cancel keeps the previous choice.
   const pickDate = () => {
     const start = nextChoice === 'date' && nextVisit ? nextVisit : tomorrowAt11();
+    if (Platform.OS === 'ios') return setIosPicker(start); // iPhone: one picker for date and time
     DateTimePickerAndroid.open({
       value: start,
       mode: 'date',
@@ -400,6 +402,30 @@ export default function MeetingDetailsScreen() {
               />
             ) : null}
           </View>
+          {iosPicker ? (
+            <View style={styles.sectionBlock}>
+              <DateTimePicker
+                value={iosPicker}
+                mode="datetime"
+                display="spinner"
+                minimumDate={new Date()}
+                themeVariant="dark"
+                onChange={(_, d) => d && setIosPicker(d)}
+              />
+              <View style={styles.chipsRow}>
+                <Chip label="Cancel" onPress={() => setIosPicker(null)} />
+                <Chip
+                  label="Done"
+                  selected
+                  onPress={() => {
+                    setNextChoice('date');
+                    setNextVisit(iosPicker);
+                    setIosPicker(null);
+                  }}
+                />
+              </View>
+            </View>
+          ) : null}
           {nextVisit ? (
             <Text style={[styles.summaryHint, { color: theme.colors.muted }]}>
               Follow-up on {formatDateTime(nextVisit)}
