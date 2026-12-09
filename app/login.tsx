@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Platform, KeyboardAvoidingView, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Platform, KeyboardAvoidingView, ScrollView, Linking, Pressable } from 'react-native';
 import { MapPin, Check } from 'lucide-react-native';
 import { useTheme, fonts } from '../src/theme';
 import { Button, Field, SegmentedControl } from '../src/components';
 import { useAppStore } from '../src/store';
 import { APP_NAME } from '../src/config';
 import { toE164 } from '../src/services/supabase';
-import { crmService, ApiError } from '../src/services';
+import { crmService, ApiError, PRIVACY_URL } from '../src/services';
 import { clearSession, saveSession } from '../src/services/session';
 import type { Role } from '../src/types';
 
@@ -184,10 +184,14 @@ export default function LoginScreen() {
             </View>
           )}
 
-          {/* Biometrics hint */}
-          <Text style={[styles.hint, { color: theme.colors.muted }]}>
-            Next time: face unlock or fingerprint
-          </Text>
+          <Pressable
+            onPress={() => void Linking.openURL(PRIVACY_URL)}
+            accessibilityRole="link"
+            accessibilityLabel="Privacy policy"
+            hitSlop={8}
+          >
+            <Text style={[styles.hint, styles.link, { color: theme.colors.muted }]}>Privacy policy</Text>
+          </Pressable>
 
           <View style={styles.spacer} />
 
@@ -263,6 +267,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
   },
+  link: { textDecorationLine: 'underline' },
   spacer: {
     flex: 1,
     minHeight: 24,

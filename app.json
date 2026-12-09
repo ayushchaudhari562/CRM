@@ -12,6 +12,11 @@
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false
+        }
       }
     },
     "android": {
@@ -48,7 +53,8 @@
         "expo-audio",
         {
           "microphonePermission": "Allow JTA to record voice notes for your meetings.",
-          "enableBackgroundRecording": false
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
         }
       ],
       [
@@ -61,12 +67,21 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "JTA uses your location at check-in and while you are punched in, so your manager can see where you are during work hours."
+          "locationWhenInUsePermission": "JTA uses your location at check-in and while you are punched in, so your manager can see where you are during work hours.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
         }
       ],
       "expo-asset",
       "@react-native-community/datetimepicker",
-      "expo-secure-store"
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ]
     ],
     "extra": {
       "eas": {

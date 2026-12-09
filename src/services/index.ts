@@ -54,6 +54,9 @@ function apiUrl(): string {
 }
 const API_URL = apiUrl();
 
+/** Public privacy policy page of our server (the stores want a link, and users can open it from the login screen). */
+export const PRIVACY_URL = `${API_URL}/privacy`;
+
 /** Error with the API's machine code (e.g. "not_registered") and a message safe to show. */
 export class ApiError extends Error {
   constructor(

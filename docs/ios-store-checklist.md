@@ -53,3 +53,26 @@ Privacy Policy URL: `https://crm-4wpr.onrender.com/privacy` (after the branch is
 
 ## 7. Screenshots needed (iPhone, from the real app)
 Login, salesman home, check-in, meeting form with order, manager dashboard, team map. Apple needs the 6.9" size set; they can be taken from a TestFlight build on the manager's iPhone.
+
+## 8. Rejection-risk review (9 Dec 2026)
+Apple's most common rejection reasons were checked against this app. Nobody can promise approval; this lowers the risk.
+
+**Fixed in code (branch `feature/ios-store-prep`)**
+- Background mode: `UIBackgroundModes = audio` was still being added (the audio plugin defaults `enableBackgroundPlayback` to true). Now off. The app plays and records only in the foreground.
+- Unused permission texts removed: Face ID, "Always" location, motion, temporary full accuracy. The iPhone now asks only for camera, microphone, photos and location (when in use), each with a text that says what it is really for.
+- App Transport Security: arbitrary loads switched off (the app uses only https).
+- The login screen claimed "Next time: face unlock or fingerprint", which the app does not have. Removed (Apple rejects features that are claimed but missing).
+- "Map view coming soon" (shown when there is no map key) reworded; Apple rejects "coming soon" text.
+- Privacy policy: public `/privacy` page plus a "Privacy policy" link on the login screen.
+- Review login: `feature/demo-login` (see section 3).
+- iPhone bundle: `npx expo export --platform ios` builds without errors (7 MB). This proves the code bundles for iOS, not that it runs.
+
+**Risks that code cannot remove (do these)**
+1. **The server must be always on during review** (Render `1c-2g`, paid). A sleeping server makes the first request take ~50 s and Apple writes "app did not load".
+2. **Demo login must be live and written in the review notes** before submitting.
+3. **The app has never run on an iPhone.** Test the whole flow on TestFlight before submitting: login, punch in, check-in with selfie, order with quantity, voice note, map, sign out. Crashes found by Apple's reviewer are rejections.
+4. Reviewer cannot see manager screens (the demo account is a salesman): say so in the review notes and attach manager screenshots.
+5. Internal company app: ask for **Unlisted** distribution and explain in the notes that it is for the company's employees. Public listing of an internal tool can be refused.
+6. Employee location tracking must be clearly disclosed: permission text, policy page and review notes all say it (only when punched in and the app is open).
+7. Screenshots and description must show only what the app really does.
+8. Keep the client's authorization letter ready if Apple asks about the company name.

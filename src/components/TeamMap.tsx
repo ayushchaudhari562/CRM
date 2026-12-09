@@ -26,7 +26,7 @@ export const TeamMap = forwardRef<TeamMapHandle, { points: SalesmanLocation[] }>
     return (
       <View style={[styles.box, styles.center, { backgroundColor: theme.colors.surface2 }]}>
         <Text style={[styles.note, { color: theme.colors.muted }]}>
-          Map view coming soon · {points.length} salesmen below
+          Map is not available right now · {points.length} salesmen below
         </Text>
       </View>
     );

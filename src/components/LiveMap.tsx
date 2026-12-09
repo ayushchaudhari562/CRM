@@ -29,7 +29,7 @@ export function LiveMap({ latitude, longitude, height, interactive = true }: Liv
         <Text style={[styles.note, { color: theme.colors.text }]}>
           {has ? `${latitude!.toFixed(6)}, ${longitude!.toFixed(6)}` : 'Finding your location...'}
         </Text>
-        <Text style={[styles.note, { color: theme.colors.muted }]}>Map view coming soon</Text>
+        <Text style={[styles.note, { color: theme.colors.muted }]}>Map is not available right now</Text>
       </View>
     );
   }
