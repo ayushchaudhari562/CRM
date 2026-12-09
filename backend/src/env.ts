@@ -17,6 +17,15 @@ if (devLoginOtp && !/^\d{6}$/.test(devLoginOtp)) throw new Error('DEV_LOGIN_OTP 
 const devJwtSecret = devLoginOtp ? required('DEV_JWT_SECRET') : null;
 if (devJwtSecret && devJwtSecret.length < 32) throw new Error('DEV_JWT_SECRET must be at least 32 characters');
 
+// Store review account: ONE salesman number with a fixed code, so App Store / Play Store reviewers can log in
+// (they cannot receive our WhatsApp code). On only when both are set; remove both to turn it off.
+// Works only for a SALESMAN (see otp.ts), so it can never open a manager account or anyone else's data.
+const demoPhone = process.env.DEMO_LOGIN_PHONE?.trim().replace(/\D/g, '') || null;
+const demoOtp = process.env.DEMO_LOGIN_OTP?.trim() || null;
+if (!!demoPhone !== !!demoOtp) throw new Error('DEMO_LOGIN_PHONE and DEMO_LOGIN_OTP must be set together');
+if (demoPhone && !/^\d{10}$/.test(demoPhone)) throw new Error('DEMO_LOGIN_PHONE must be a 10-digit mobile number');
+if (demoOtp && !/^\d{6}$/.test(demoOtp)) throw new Error('DEMO_LOGIN_OTP must be 6 digits');
+
 const corsOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
 
 export const env = {
@@ -32,6 +41,7 @@ export const env = {
   storageBucket: process.env.STORAGE_BUCKET?.trim() || 'visit-files',
   devLoginOtp,
   devJwtSecret,
+  demoLogin: (demoPhone && demoOtp ? { phone: `+91${demoPhone}`, otp: demoOtp } : null) as { phone: string; otp: string } | null,
   // Signs our access tokens and the OTP hashes. Without it, OTP login is off (the old logins keep working).
   authSecret: authSecret(),
   // Managers created at start-up (see admins.ts). Empty = none.

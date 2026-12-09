@@ -53,6 +53,11 @@ npx expo start                                    # app in Expo Go / emulator (s
 - **Test mode (current):** Render has `NODE_ENV=development`, `DEV_LOGIN_OTP=123456`, `MESSAGING_PROVIDER=mock`.
   Every registered number then logs in with code `123456`. **Anyone who knows a number can log in. Turn this off before real data.**
 
+- **Store review account (optional, off by default):** `DEMO_LOGIN_PHONE` (10 digits) + `DEMO_LOGIN_OTP` (6 digits) on Render.
+  That ONE number logs in with the fixed code and gets no WhatsApp message. It works only if the number belongs to a salesman a manager
+  already added (never a manager). Use it for the App Store / Play Store reviewer, then remove both settings (and deactivate the demo salesman).
+  Pick a number that is not `+9190000xxxxx` (the fake-user cleanup script deletes those).
+
 ## 5. WhatsApp (OTP + reminders): built, waiting for Meta
 - Sender: Meta WhatsApp Cloud API directly (`backend/src/messaging.ts`). `MESSAGING_PROVIDER=mock` only logs (the OTP is hidden in the log).
 - Reminder: 8:00 am India time on the follow-up day, to the salesman's login number, once per follow-up, retried with
