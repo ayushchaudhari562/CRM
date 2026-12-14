@@ -67,6 +67,7 @@ beforeEach(() => {
   audits = [];
   people = Object.values(users).map((u) => ({ ...u }));
   env.messaging = { provider: 'mock' };
+  env.demoLogin = null;
   fakeDb({ otpCode: table(() => otps), session: table(() => sessions), auditLog: table(() => audits), user: table(() => people) });
 });
 
@@ -208,5 +209,53 @@ describe('sessions', () => {
 
   it('garbage refresh token -> 401', async () => {
     assert.equal((await post('/auth/refresh', { refreshToken: 'x'.repeat(43) })).statusCode, 401);
+  });
+});
+
+// Store review account: a fixed code for ONE salesman number, no WhatsApp message, and nothing else.
+describe('demo login (store reviewers)', () => {
+  const metaCfg = { provider: 'meta', token: 't', phoneNumberId: '1', templates: { otp: 'a', reminder: 'b', route_alert: 'c' }, languages: { otp: 'en', reminder: 'en', route_alert: 'en' } } as const;
+  let sent: number;
+  beforeEach(() => {
+    sent = 0;
+    env.messaging = metaCfg; // real sender: any message would be a fetch call
+    globalThis.fetch = (async () => ((sent += 1), new Response('{}', { status: 200 }))) as typeof fetch;
+    env.demoLogin = { phone: '+919000000100', otp: '654321' }; // Rahul, a salesman
+  });
+
+  it('the demo salesman logs in with the fixed code and no WhatsApp message is sent', async () => {
+    assert.equal((await ask('9000000100')).statusCode, 200);
+    assert.equal(sent, 0);
+    assert.equal((await verify('000000')).json().error, 'wrong_otp');
+    const r = await verify('654321');
+    assert.equal(r.statusCode, 200);
+    assert.ok(r.json().accessToken && r.json().user.role === 'salesman');
+    assert.deepEqual(audits.map((x) => x.action), ['demo_code_issued', 'login']);
+  });
+
+  it('another number still gets a real random code by WhatsApp; the fixed code does not work for it', async () => {
+    assert.equal((await ask('9000000101')).statusCode, 200);
+    assert.equal(sent, 1);
+    assert.equal((await verify('654321', '9000000101')).json().error, 'wrong_otp');
+  });
+
+  it('never for a manager, even if the manager number is set by mistake', async () => {
+    env.demoLogin = { phone: '+919000000900', otp: '654321' }; // the manager
+    assert.equal((await ask('9000000900')).statusCode, 200);
+    assert.equal(sent, 1); // normal WhatsApp code
+    assert.equal((await verify('654321', '9000000900')).json().error, 'wrong_otp');
+  });
+
+  it('off when not configured: the demo number behaves like everyone else', async () => {
+    env.demoLogin = null;
+    await ask('9000000100');
+    assert.equal(sent, 1);
+    assert.equal((await verify('654321')).json().error, 'wrong_otp');
+  });
+
+  it('a deactivated demo salesman is refused', async () => {
+    env.demoLogin = { phone: '+919000000109', otp: '654321' };
+    assert.equal((await ask('9000000109')).json().error, 'inactive');
+    assert.equal(sent, 0);
   });
 });

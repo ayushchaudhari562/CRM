@@ -77,7 +77,9 @@ export async function otpRoutes(app: FastifyInstance, opts: { send?: SendTemplat
       if (wait > 0) throw new HttpError(429, 'otp_wait', `Please wait ${Math.ceil(wait / 1000)} seconds before asking for a new code.`);
       if (recent.length >= MAX_PER_WINDOW) throw new HttpError(429, 'otp_limit', 'Too many codes. Please try again in 5 minutes.');
 
-      const code = newCode();
+      // Store review account: the fixed code is used and NO WhatsApp message is sent. Salesmen only.
+      const isDemo = !!env.demoLogin && phone === env.demoLogin.phone && user.role === 'SALESMAN';
+      const code = isDemo ? env.demoLogin!.otp : newCode();
       // A new code cancels any older one.
       await prisma.otpCode.updateMany({ where: { phone, usedAt: null }, data: { usedAt: new Date() } });
       const row = await prisma.otpCode.create({
@@ -85,14 +87,16 @@ export async function otpRoutes(app: FastifyInstance, opts: { send?: SendTemplat
         select: { id: true },
       });
 
-      try {
-        await send(phone, 'otp', [code]);
-      } catch (e) {
-        await prisma.otpCode.updateMany({ where: { id: row.id }, data: { usedAt: new Date() } });
-        req.log.warn({ err: e instanceof MessagingError ? e.message : String(e) }, 'OTP send failed');
-        throw new HttpError(503, 'messaging_busy', 'WhatsApp service is busy. Please try again.');
+      if (!isDemo) {
+        try {
+          await send(phone, 'otp', [code]);
+        } catch (e) {
+          await prisma.otpCode.updateMany({ where: { id: row.id }, data: { usedAt: new Date() } });
+          req.log.warn({ err: e instanceof MessagingError ? e.message : String(e) }, 'OTP send failed');
+          throw new HttpError(503, 'messaging_busy', 'WhatsApp service is busy. Please try again.');
+        }
       }
-      await audit('otp_sent', user.id);
+      await audit(isDemo ? 'demo_code_issued' : 'otp_sent', user.id);
       return { ok: true, resendInSec: RESEND_GAP_MS / 1000, expiresInSec: OTP_TTL_MS / 1000 };
     },
   );
