@@ -1,6 +1,6 @@
 # JTA: iOS (App Store) checklist
 
-Prepared 9 Dec 2026. Branch `feature/ios-store-prep` (not merged, nothing published). Android / Play Store comes after iOS.
+Prepared 13 Dec 2026. Branch `feature/ios-store-prep` (not merged, nothing published). Android / Play Store comes after iOS.
 
 ## 1. Order of work
 1. Apple Developer enrollment (Individual, client's name): **paid 9 Dec 2026, waiting for Apple's "Welcome" email** (24–48 h, sometimes longer).
