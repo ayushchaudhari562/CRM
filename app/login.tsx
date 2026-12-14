@@ -127,7 +127,7 @@ export default function LoginScreen() {
                 keyboardType="phone-pad"
                 autoCapitalize="none"
                 error={error}
-                placeholder="98765 43210"
+                placeholder="98765 *****"
               />
 
               <Button
