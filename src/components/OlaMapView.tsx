@@ -26,19 +26,27 @@ interface Props {
 // The key is sent with every request to api.olamaps.io.
 const html = (key: string, interactive: boolean, follow: boolean) => `<!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<style>html,body,#m{margin:0;height:100%;background:#eef0f2}
-.maplibregl-ctrl-attrib{font-size:9px}</style></head><body><div id="m"></div><script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';s.onload=initMap;document.head.appendChild(s);"></script>
+<style>html,body,#m{margin:0;height:100%;background:#eef0f2;font-family:-apple-system,sans-serif}
+#err{display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:12px;text-align:center;font-size:12px;color:#555}
+.maplibregl-ctrl-attrib{font-size:9px}</style></head><body><div id="m"></div><div id="err"></div><script>
 var KEY=${JSON.stringify(key)}, I=${interactive}, FOLLOW=${follow};
 var withKey=function(u){return u.indexOf('api.olamaps.io')<0||u.indexOf('api_key=')>=0?u:u+(u.indexOf('?')<0?'?':'&')+'api_key='+KEY;};
-var map=new maplibregl.Map({container:'m',
-  style:withKey('https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json'),
-  center:[79,22.5],zoom:3.5,interactive:I,attributionControl:{compact:true},
-  transformRequest:function(u){return {url:withKey(u)};}});
-var markers={}, fitted=false, follow=FOLLOW, ready=false, pending=null;
-map.on('dragstart',function(){follow=false;});
-map.on('load',function(){ready=true; if(pending){setPins(pending); pending=null;}});
+var map=null, markers={}, fitted=false, follow=FOLLOW, ready=false, pending=null;
+function showErr(msg){var e=document.getElementById('err');e.textContent=msg;e.style.display='flex';}
+function initMap(){
+  if(map||typeof maplibregl==='undefined')return;
+  try{
+    map=new maplibregl.Map({container:'m',
+      style:withKey('https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json'),
+      center:[79,22.5],zoom:3.5,interactive:I,attributionControl:{compact:true},
+      transformRequest:function(u){return {url:withKey(u)};}});
+    map.on('dragstart',function(){follow=false;});
+    map.on('load',function(){ready=true; if(pending){setPins(pending); pending=null;}});
+    map.on('error',function(ev){if(!ready)showErr('Map error: '+((ev&&ev.error&&ev.error.message)||'failed to load'));});
+  }catch(e){showErr('Map init error: '+(e&&e.message?e.message:e));}
+}
 window.setPins=function(pins){
   if(!ready){pending=pins;return;}
   var seen={};
@@ -58,7 +66,8 @@ window.setPins=function(pins){
       map.fitBounds(b,{padding:60,maxZoom:15,duration:0}); } }
   else if(follow) map.easeTo({center:[pins[0].longitude,pins[0].latitude]});
 };
-window.focusOn=function(lat,lng){ map.flyTo({center:[lng,lat],zoom:15}); };
+window.focusOn=function(lat,lng){ if(map)map.flyTo({center:[lng,lat],zoom:15}); };
+if(typeof maplibregl!=='undefined')initMap();
 </script></body></html>`;
 
 // The library's prop types collapse to `never` with this TypeScript version; describe the props we use.
