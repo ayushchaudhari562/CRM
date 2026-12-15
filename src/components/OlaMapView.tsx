@@ -43,8 +43,12 @@ function initMap(){
       center:[79,22.5],zoom:3.5,interactive:I,attributionControl:{compact:true},
       transformRequest:function(u){return {url:withKey(u)};}});
     map.on('dragstart',function(){follow=false;});
-    map.on('load',function(){ready=true; if(pending){setPins(pending); pending=null;}});
-    map.on('error',function(ev){if(!ready)showErr('Map error: '+((ev&&ev.error&&ev.error.message)||'failed to load'));});
+    map.on('load',function(){ready=true; document.getElementById('err').style.display='none'; if(pending){setPins(pending); pending=null;}});
+    map.on('error',function(ev){
+      var msg=(ev&&ev.error&&ev.error.message)||'';
+      if(ready||msg.indexOf('does not exist on source')>=0)return;
+      showErr('Map error: '+(msg||'failed to load'));
+    });
   }catch(e){showErr('Map init error: '+(e&&e.message?e.message:e));}
 }
 window.setPins=function(pins){
