@@ -23,7 +23,8 @@ export interface Product {
   wheelPosition: string | null;
   tubeType: string | null; // "TL" / "TT"
   rimSize: number | null;
-  dealerPrice: number | null; // INR with tax
+  dealerPrice: number | null; // INR with tax (null = price not listed, e.g. Yokohama)
+  outletName?: string;
 }
 
 export interface Outlet {
@@ -296,7 +297,8 @@ export type UpdateMeetingInput = Partial<
 export interface CreateSalesmanInput {
   name: string;
   phone: string; // any format; server stores +91XXXXXXXXXX
-  outletId: string; // the salesman sees and orders only this outlet's items
+  outletIds?: string[]; // the salesman sees and orders these outlets' items
+  outletId?: string; // legacy single-outlet field
 }
 
 export interface ApiErrorBody {

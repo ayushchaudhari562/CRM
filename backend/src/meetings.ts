@@ -21,8 +21,8 @@ async function findExisting(salesmanId: string, clientRequestId: string): Promis
 }
 
 /** Idempotent: the same clientRequestId always gives back the same meeting.
- *  outletId = the salesman's outlet: order items must be from it (null = no outlet, so no order). */
-export async function saveMeeting(salesmanId: string, b: CreateMeetingInput, outletId: string | null = null): Promise<{ meeting: Meeting; created: boolean }> {
+ *  outletIds = the salesman's assigned outlets: order items must be from them (empty = no order). */
+export async function saveMeeting(salesmanId: string, b: CreateMeetingInput, outletIds: string[] = []): Promise<{ meeting: Meeting; created: boolean }> {
   const name = b.clientName.trim();
   const businessType = b.businessType.trim();
   if (!name || !businessType) throw new HttpError(400, 'invalid', 'Client name and business type are required.');
@@ -42,13 +42,13 @@ export async function saveMeeting(salesmanId: string, b: CreateMeetingInput, out
   const existing = await findExisting(salesmanId, b.clientRequestId);
   if (existing) return { meeting: existing, created: false };
 
-  // Order: every item must be from MY outlet. The price comes from the list (never from the phone).
+  // Order: every item must be from MY assigned outlets. The price comes from the list (never from the phone).
   // An item switched off after it was picked (new price list, visit synced later) is still accepted.
   const wanted = b.orderItems ?? [];
   if (new Set(wanted.map((o) => o.productId)).size !== wanted.length) throw new HttpError(400, 'invalid', 'An item is in the order twice.');
   const listed =
-    wanted.length && outletId
-      ? await prisma.product.findMany({ where: { id: { in: wanted.map((o) => o.productId) }, outletId }, select: { id: true, dealerPrice: true } })
+    wanted.length && outletIds.length
+      ? await prisma.product.findMany({ where: { id: { in: wanted.map((o) => o.productId) }, outletId: { in: outletIds } }, select: { id: true, dealerPrice: true } })
       : [];
   if (listed.length !== wanted.length) throw new HttpError(400, 'item_not_allowed', "Some items are not in your outlet's list. Remove them and try again.");
   const price = new Map(listed.map((p) => [p.id, Number(p.dealerPrice ?? 0)]));

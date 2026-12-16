@@ -172,30 +172,61 @@ export async function salesmanRoutes(app: FastifyInstance) {
     };
   });
 
-  // Items of MY outlet only (no outlet set = none).
+  async function salesmanOutletIds(userId: string, legacyOutletId: string | null): Promise<string[]> {
+    const rows = prisma.userOutlet
+      ? await prisma.userOutlet.findMany({ where: { userId }, select: { outletId: true } })
+      : [];
+    const ids = rows.map((r) => r.outletId);
+    if (legacyOutletId && !ids.includes(legacyOutletId)) ids.push(legacyOutletId);
+    return ids;
+  }
+
+  // Items of MY assigned outlets only (no outlet set = none).
   app.get('/products', async (req): Promise<Product[]> => {
-    const outletId = req.user!.outletId;
-    if (!outletId) return [];
+    const outletIds = await salesmanOutletIds(req.user!.id, req.user!.outletId);
+    if (!outletIds.length) return [];
     const rows = await prisma.product.findMany({
-      where: { outletId, isActive: true },
-      select: { id: true, name: true, sku: true, segment: true, wheelPosition: true, tubeType: true, rimSize: true, dealerPrice: true },
+      where: { outletId: { in: outletIds }, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        sku: true,
+        segment: true,
+        wheelPosition: true,
+        tubeType: true,
+        rimSize: true,
+        dealerPrice: true,
+        outlet: { select: { name: true } },
+      },
       orderBy: [{ segment: 'desc' }, { rimSize: 'asc' }, { name: 'asc' }],
     });
-    return rows.map((p) => ({ ...p, dealerPrice: p.dealerPrice === null ? null : Number(p.dealerPrice) }));
+    return rows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      sku: p.sku,
+      segment: p.segment,
+      wheelPosition: p.wheelPosition,
+      tubeType: p.tubeType,
+      rimSize: p.rimSize,
+      dealerPrice: p.dealerPrice === null ? null : Number(p.dealerPrice),
+      outletName: p.outlet?.name,
+    }));
   });
 
   app.post<{ Body: CreateMeetingInput }>('/me/meetings', { schema: createMeetingBody }, async (req) => {
-    const [meeting] = await withFileUrls([(await saveMeeting(req.user!.id, req.body, req.user!.outletId)).meeting]);
+    const outletIds = await salesmanOutletIds(req.user!.id, req.user!.outletId);
+    const [meeting] = await withFileUrls([(await saveMeeting(req.user!.id, req.body, outletIds)).meeting]);
     return meeting;
   });
 
   // Offline queue: visits saved without network, sent together (oldest first). Each one is saved on its own,
   // so one bad visit never blocks the rest. Safe to resend: already-synced visits come back as 'duplicate'.
   app.post<{ Body: SyncInput }>('/me/sync', { schema: syncBody }, async (req): Promise<SyncResult[]> => {
+    const outletIds = await salesmanOutletIds(req.user!.id, req.user!.outletId);
     const results: SyncResult[] = [];
     for (const input of req.body.meetings) {
       try {
-        const { meeting, created } = await saveMeeting(req.user!.id, input, req.user!.outletId);
+        const { meeting, created } = await saveMeeting(req.user!.id, input, outletIds);
         results.push({ clientRequestId: input.clientRequestId, status: created ? 'created' : 'duplicate', meeting });
       } catch (e) {
         const known = e instanceof HttpError ? e : (e as { code?: string }).code === 'P2025' ? new HttpError(400, 'invalid', 'A product no longer exists.') : null;

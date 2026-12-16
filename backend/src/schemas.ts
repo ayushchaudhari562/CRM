@@ -78,8 +78,13 @@ export const createSalesmanBody = {
   body: {
     type: 'object',
     additionalProperties: false,
-    required: ['name', 'phone', 'outletId'],
-    properties: { name: str(80, 2), phone: str(20, 10), outletId: id },
+    required: ['name', 'phone'],
+    properties: {
+      name: str(80, 2),
+      phone: str(20, 10),
+      outletId: id,
+      outletIds: { type: 'array', minItems: 1, maxItems: 20, items: id },
+    },
   },
 } as const;
 

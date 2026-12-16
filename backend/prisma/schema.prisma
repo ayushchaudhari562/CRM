@@ -74,6 +74,7 @@ model User {
   sessions      Session[]
   weeklyPlans   WeeklyPlan[]
   outlet        Outlet?        @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  outlets       UserOutlet[]
 
   @@index([outletId])
 }
@@ -108,7 +109,20 @@ model Outlet {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   salesmen User[]
+  users    UserOutlet[]
   products Product[]
+}
+
+// Many-to-many assignment: a salesman can be assigned multiple outlets (brands).
+model UserOutlet {
+  userId   String
+  outletId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Restrict)
+
+  @@id([userId, outletId])
+  @@index([outletId])
 }
 
 // One item (SKU) of one outlet's price list. Never deleted (old visits point to it): switched off instead.

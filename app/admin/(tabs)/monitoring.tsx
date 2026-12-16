@@ -45,7 +45,7 @@ export default function AdminLiveMonitoringScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newSalesmanName, setNewSalesmanName] = useState('');
   const [newSalesmanPhone, setNewSalesmanPhone] = useState('');
-  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string | null>(null);
+  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string[]>([]);
   const [addError, setAddError] = useState('');
 
   const {
@@ -104,12 +104,12 @@ export default function AdminLiveMonitoringScreen() {
       setAddError('Enter a valid 10-digit mobile number.');
       return;
     }
-    if (!newSalesmanOutlet) {
-      setAddError('Select the outlet.');
+    if (!newSalesmanOutlet.length) {
+      setAddError('Select at least one outlet.');
       return;
     }
     setAddError('');
-    addSalesmanMutation.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletId: newSalesmanOutlet });
+    addSalesmanMutation.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletIds: newSalesmanOutlet });
   };
 
   const handleDeleteSalesman = (s: SalesmanProgress) => {

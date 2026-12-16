@@ -16,6 +16,7 @@ export function fakeDb(models: Record<string, unknown> = {}) {
   const all = Object.values(users);
   Object.assign(prisma, {
     user: { findUnique: async ({ where }: { where: { phone: string } }) => all.find((u) => u.phone === where.phone) ?? null },
+    userOutlet: { findMany: async () => [] },
     $transaction: async (fn: unknown) => (typeof fn === 'function' ? fn(prisma) : Promise.all(fn as Promise<unknown>[])),
     ...models,
   });

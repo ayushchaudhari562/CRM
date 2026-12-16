@@ -32,7 +32,7 @@ export default function AdminWebBentoScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newSalesmanName, setNewSalesmanName] = useState('');
   const [newSalesmanPhone, setNewSalesmanPhone] = useState('');
-  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string | null>(null);
+  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string[]>([]);
   const [addError, setAddError] = useState('');
 
   const qc = useQueryClient();
@@ -698,9 +698,9 @@ export default function AdminWebBentoScreen() {
               title="Add Salesman"
               loading={addSalesman.isPending}
               onPress={() =>
-                newSalesmanOutlet
-                  ? addSalesman.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletId: newSalesmanOutlet })
-                  : setAddError('Select the outlet.')
+                newSalesmanOutlet.length
+                  ? addSalesman.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletIds: newSalesmanOutlet })
+                  : setAddError('Select at least one outlet.')
               }
               variant="danger"
               size="normal"

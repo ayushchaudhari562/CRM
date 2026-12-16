@@ -27,7 +27,7 @@ export default function AdminHomeScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newSalesmanName, setNewSalesmanName] = useState('');
   const [newSalesmanPhone, setNewSalesmanPhone] = useState('');
-  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string | null>(null);
+  const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string[]>([]);
   const [addError, setAddError] = useState('');
   const qc = useQueryClient();
   const addSalesman = useMutation({
@@ -68,9 +68,9 @@ export default function AdminHomeScreen() {
   }
 
   const handleAddSalesman = () =>
-    newSalesmanOutlet
-      ? addSalesman.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletId: newSalesmanOutlet })
-      : setAddError('Select the outlet.');
+    newSalesmanOutlet.length
+      ? addSalesman.mutate({ name: newSalesmanName, phone: newSalesmanPhone, outletIds: newSalesmanOutlet })
+      : setAddError('Select at least one outlet.');
   const targetPct = overview.visitsTarget
     ? Math.round((overview.visitsDone / overview.visitsTarget) * 100)
     : 0;

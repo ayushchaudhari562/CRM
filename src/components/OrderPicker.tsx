@@ -17,9 +17,9 @@ const MAX_SHOWN = 60; // list stays fast; search narrows it down
 const rupees = (n: number) =>
   `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
-/** Details line under an item name, e.g. "BKT-001 · Rear · TL · 10 inch". */
-const details = (p: Product) =>
-  [p.sku, p.wheelPosition, p.tubeType, p.rimSize ? `${p.rimSize} inch` : null].filter(Boolean).join(' · ');
+/** Details line under an item name, e.g. "BKT Tyres · BKT-001 · Rear · TL · 10 inch". */
+const details = (p: Product, showOutlet: boolean) =>
+  [showOutlet ? p.outletName : null, p.sku, p.wheelPosition, p.tubeType, p.rimSize ? `${p.rimSize} inch` : null].filter(Boolean).join(' · ');
 
 export function orderTotals(order: Order, products: Product[]) {
   let quantity = 0;
@@ -50,26 +50,43 @@ export function OrderPicker({ value, onChange, disabled }: Props) {
   });
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [outletFilter, setOutletFilter] = useState<string | null>(null);
   const [segment, setSegment] = useState<string | null>(null);
   const [rim, setRim] = useState<number | null>(null);
 
-  const segments = useMemo(() => [...new Set(products.map((p) => p.segment).filter((s): s is string => !!s))], [products]);
+  const outletNames = useMemo(
+    () => [...new Set(products.map((p) => p.outletName).filter((n): n is string => !!n))],
+    [products],
+  );
+  const outletProducts = useMemo(
+    () => (outletFilter ? products.filter((p) => p.outletName === outletFilter) : products),
+    [products, outletFilter],
+  );
+  const segments = useMemo(
+    () => [...new Set(outletProducts.map((p) => p.segment).filter((s): s is string => !!s))],
+    [outletProducts],
+  );
   const rims = useMemo(
     () =>
-      [...new Set(products.filter((p) => !segment || p.segment === segment).map((p) => p.rimSize).filter((r): r is number => r !== null))].sort(
-        (a, b) => a - b,
-      ),
-    [products, segment],
+      [
+        ...new Set(
+          outletProducts
+            .filter((p) => !segment || p.segment === segment)
+            .map((p) => p.rimSize)
+            .filter((r): r is number => r !== null),
+        ),
+      ].sort((a, b) => a - b),
+    [outletProducts, segment],
   );
   const filtered = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return products.filter(
+    return outletProducts.filter(
       (p) =>
         (!segment || p.segment === segment) &&
         (rim === null || p.rimSize === rim) &&
-        words.every((w) => `${p.name} ${p.sku ?? ''}`.toLowerCase().includes(w)),
+        words.every((w) => `${p.name} ${p.sku ?? ''} ${p.outletName ?? ''}`.toLowerCase().includes(w)),
     );
-  }, [products, q, segment, rim]);
+  }, [outletProducts, q, segment, rim]);
 
   const picked = products.filter((p) => value[p.id]);
   const totals = orderTotals(value, products);
@@ -139,7 +156,9 @@ export function OrderPicker({ value, onChange, disabled }: Props) {
           <View style={styles.rowText}>
             <Text style={[styles.name, { color: c.text }]}>{p.name}</Text>
             <Text style={[styles.sub, { color: c.muted }]}>
-              {value[p.id]} × {rupees(p.dealerPrice ?? 0)} = {rupees((p.dealerPrice ?? 0) * value[p.id]!)}
+              {p.dealerPrice === null
+                ? `${value[p.id]} ${value[p.id] === 1 ? 'piece' : 'pieces'} (price on request)`
+                : `${value[p.id]} × ${rupees(p.dealerPrice)} = ${rupees(p.dealerPrice * value[p.id]!)}`}
             </Text>
           </View>
           {qtyBox(p)}
@@ -166,6 +185,14 @@ export function OrderPicker({ value, onChange, disabled }: Props) {
       {open ? (
         <View style={styles.block}>
           <Field value={q} onChangeText={setQ} placeholder="Search size, name or code (e.g. 90/100-10)" autoCorrect={false} />
+          {outletNames.length > 1 ? (
+            <View style={styles.chips}>
+              <Chip label="All outlets" selected={!outletFilter} onPress={() => (setOutletFilter(null), setSegment(null), setRim(null))} />
+              {outletNames.map((n) => (
+                <Chip key={n} label={n} selected={outletFilter === n} onPress={() => (setOutletFilter(n), setSegment(null), setRim(null))} />
+              ))}
+            </View>
+          ) : null}
           {segments.length > 1 ? (
             <View style={styles.chips}>
               <Chip label="All" selected={!segment} onPress={() => (setSegment(null), setRim(null))} />
@@ -187,8 +214,12 @@ export function OrderPicker({ value, onChange, disabled }: Props) {
             <View key={p.id} style={[styles.row, { backgroundColor: c.surface, borderColor: value[p.id] ? c.accent : c.border }]}>
               <View style={styles.rowText}>
                 <Text style={[styles.name, { color: c.text }]}>{p.name}</Text>
-                <Text style={[styles.sub, { color: c.muted }]}>{details(p)}</Text>
-                <Text style={[styles.price, { color: c.accent }]}>{rupees(p.dealerPrice ?? 0)}</Text>
+                <Text style={[styles.sub, { color: c.muted }]}>{details(p, outletNames.length > 1)}</Text>
+                {p.dealerPrice === null ? (
+                  <Text style={[styles.sub, { color: c.muted }]}>Price on request</Text>
+                ) : (
+                  <Text style={[styles.price, { color: c.accent }]}>{rupees(p.dealerPrice)}</Text>
+                )}
               </View>
               {qtyBox(p)}
             </View>

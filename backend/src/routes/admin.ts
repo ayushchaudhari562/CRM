@@ -99,12 +99,26 @@ export async function adminRoutes(app: FastifyInstance) {
     const phone = digits.length === 10 ? normalizePhone('91' + digits) : digits.length === 12 && digits.startsWith('91') ? normalizePhone(digits) : null;
     if (name.length < 2) throw new HttpError(400, 'invalid', 'Enter the full name.');
     if (!phone) throw new HttpError(400, 'invalid', 'Enter a valid 10-digit mobile number.');
-    const outlet = await prisma.outlet.findFirst({ where: { id: req.body.outletId, isActive: true }, select: { id: true } });
-    if (!outlet) throw new HttpError(400, 'invalid', 'Select the outlet.');
+    const requestedIds = req.body.outletIds?.length
+      ? [...new Set(req.body.outletIds)]
+      : req.body.outletId
+        ? [req.body.outletId]
+        : [];
+    if (!requestedIds.length) throw new HttpError(400, 'invalid', 'Select at least one outlet.');
+    const outlets = await prisma.outlet.findMany({ where: { id: { in: requestedIds }, isActive: true }, select: { id: true } });
+    if (outlets.length !== requestedIds.length) throw new HttpError(400, 'invalid', 'Select the outlet.');
     const exists = await prisma.user.findUnique({ where: { phone } });
     if (exists) throw new HttpError(409, 'phone_taken', 'This number is already registered.');
-    const user = await prisma.user.create({ data: { name, phone, role: 'SALESMAN', outletId: outlet.id } });
-    await audit('salesman_added', req.user!.id, { salesmanId: user.id, outletId: outlet.id });
+    const user = await prisma.user.create({
+      data: {
+        name,
+        phone,
+        role: 'SALESMAN',
+        outletId: requestedIds[0],
+        outlets: { create: requestedIds.map((outletId) => ({ outletId })) },
+      },
+    });
+    await audit('salesman_added', req.user!.id, { salesmanId: user.id, outletIds: requestedIds });
     return toAppUser(user);
   });
 

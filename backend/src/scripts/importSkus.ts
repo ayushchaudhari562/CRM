@@ -20,7 +20,7 @@ export interface SkuRow {
   wheelPosition: string | null;
   tubeType: string | null;
   rimSize: number | null;
-  dealerPrice: number;
+  dealerPrice: number | null;
   rcp: number | null;
   mrp: number | null;
 }
@@ -59,6 +59,7 @@ export function parseSkuCsv(text: string): SkuRow[] {
     if (!line.trim()) return;
     const n = i + 2;
     const cs = cells(line);
+    const rawDealerPrice = col(cs, 'dealer_price');
     const row: SkuRow = {
       outlet: col(cs, 'outlet'),
       name: col(cs, 'description'),
@@ -67,13 +68,13 @@ export function parseSkuCsv(text: string): SkuRow[] {
       wheelPosition: col(cs, 'wheel_position') || null,
       tubeType: col(cs, 'tl_tt').toUpperCase() || null,
       rimSize: col(cs, 'rim_size') ? Number(col(cs, 'rim_size')) : null,
-      dealerPrice: money(col(cs, 'dealer_price')) ?? NaN,
+      dealerPrice: money(rawDealerPrice),
       rcp: money(col(cs, 'rcp')),
       mrp: money(col(cs, 'mrp')),
     };
     if (!row.outlet) errors.push(`line ${n}: outlet is empty`);
     if (!row.name) errors.push(`line ${n}: description is empty`);
-    if (!(row.dealerPrice >= 0)) errors.push(`line ${n}: dealer_price is not a number`);
+    if (row.dealerPrice !== null && !(row.dealerPrice >= 0)) errors.push(`line ${n}: dealer_price is not a number`);
     if (row.rimSize !== null && !Number.isInteger(row.rimSize)) errors.push(`line ${n}: rim_size is not a whole number`);
     for (const [k, v] of [['rcp', row.rcp], ['mrp', row.mrp]] as const) if (v !== null && !(v >= 0)) errors.push(`line ${n}: ${k} is not a number`);
     const key = `${row.outlet.toLowerCase()}|${row.name.toLowerCase()}`;
@@ -129,13 +130,16 @@ export async function importSkus(rows: SkuRow[], { yes = false } = {}): Promise<
     reports.push(report);
 
     if (!yes) continue;
-    await prisma.$transaction(async (tx) => {
-      const outletId = outlet?.id ?? (await tx.outlet.create({ data: { name: outletName } })).id;
-      const data = (r: SkuRow) => ({ sku: r.sku, segment: r.segment, wheelPosition: r.wheelPosition, tubeType: r.tubeType, rimSize: r.rimSize, dealerPrice: r.dealerPrice, rcp: r.rcp, mrp: r.mrp, isActive: true });
-      if (toCreate.length) await tx.product.createMany({ data: toCreate.map((r) => ({ outletId, name: r.name, ...data(r) })) });
-      for (const u of toUpdate) await tx.product.update({ where: { id: u.id }, data: data(u.row) });
-      if (toSwitchOff.length) await tx.product.updateMany({ where: { id: { in: toSwitchOff } }, data: { isActive: false } });
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        const outletId = outlet?.id ?? (await tx.outlet.create({ data: { name: outletName } })).id;
+        const data = (r: SkuRow) => ({ sku: r.sku, segment: r.segment, wheelPosition: r.wheelPosition, tubeType: r.tubeType, rimSize: r.rimSize, dealerPrice: r.dealerPrice, rcp: r.rcp, mrp: r.mrp, isActive: true });
+        if (toCreate.length) await tx.product.createMany({ data: toCreate.map((r) => ({ outletId, name: r.name, ...data(r) })) });
+        for (const u of toUpdate) await tx.product.update({ where: { id: u.id }, data: data(u.row) });
+        if (toSwitchOff.length) await tx.product.updateMany({ where: { id: { in: toSwitchOff } }, data: { isActive: false } });
+      },
+      { timeout: 60_000 },
+    );
   }
   return reports;
 }
