@@ -12,6 +12,7 @@ const people: Record<string, any> = {
   [users.rahul.phone]: { ...users.rahul, outletId: 'o1' },
   [users.priya.phone]: { ...users.priya, outletId: null },
   [users.admin.phone]: { ...users.admin, outletId: null },
+  [users.gone.phone]: { ...users.gone, outletId: 'o1' },
 };
 const products = [
   { id: 'p1', outletId: 'o1', name: '90/100-10 53J Zenova Street Z1', sku: 'BKT-001', dealerPrice: '1119.29', isActive: true, outlet: { name: 'BKT Tyres' } },
@@ -25,6 +26,7 @@ const allOutlets = [
   { id: 'o2', name: 'Dunlop' },
   { id: 'o3', name: 'Yokohama' },
 ];
+let updatedUsers: any[];
 let userOutlets: Record<string, { outletId: string }[]>;
 let meetings: any[];
 let created: any[];
@@ -33,6 +35,7 @@ let productQueries: any[];
 beforeEach(() => {
   meetings = [];
   created = [];
+  updatedUsers = [];
   productQueries = [];
   userOutlets = {};
   fakeDb({
@@ -41,6 +44,11 @@ beforeEach(() => {
       create: async ({ data }: any) => {
         const u = { id: 'usr_new', isActive: true, ...data };
         created.push(u);
+        return u;
+      },
+      update: async ({ where, data }: any) => {
+        const u = { id: where.id, phone: '+919000000109', role: 'SALESMAN', ...data };
+        updatedUsers.push(u);
         return u;
       },
     },
@@ -201,5 +209,19 @@ describe('manager: outlets and adding a salesman', () => {
         ['p5', 'Yokohama', null],
       ],
     );
+  });
+
+  it('re-adding a deactivated salesman reactivates them with the new name and outlets', async () => {
+    const r = await add({ name: 'Returned User', phone: users.gone.phone, outletIds: ['o1', 'o2'] });
+    assert.equal(r.statusCode, 200);
+    assert.equal(updatedUsers.length, 1);
+    assert.equal(updatedUsers[0].isActive, true);
+    assert.equal(updatedUsers[0].name, 'Returned User');
+    assert.deepEqual(updatedUsers[0].outlets.create, [{ outletId: 'o1' }, { outletId: 'o2' }]);
+  });
+
+  it('re-adding an active salesman still returns 409', async () => {
+    const r = await add({ name: 'Rahul Copy', phone: users.rahul.phone, outletIds: ['o1'] });
+    assert.equal(r.statusCode, 409);
   });
 });

@@ -108,7 +108,24 @@ export async function adminRoutes(app: FastifyInstance) {
     const outlets = await prisma.outlet.findMany({ where: { id: { in: requestedIds }, isActive: true }, select: { id: true } });
     if (outlets.length !== requestedIds.length) throw new HttpError(400, 'invalid', 'Select the outlet.');
     const exists = await prisma.user.findUnique({ where: { phone } });
-    if (exists) throw new HttpError(409, 'phone_taken', 'This number is already registered.');
+    if (exists) {
+      if (exists.isActive || exists.role !== 'SALESMAN') {
+        throw new HttpError(409, 'phone_taken', 'This number is already registered.');
+      }
+      // Previously deactivated salesman: reactivate with the new name and outlets while keeping past history intact.
+      const user = await prisma.user.update({
+        where: { id: exists.id },
+        data: {
+          name,
+          isActive: true,
+          outletId: requestedIds[0],
+          outlets: { deleteMany: {}, create: requestedIds.map((outletId) => ({ outletId })) },
+        },
+      });
+      forgetUser(phone);
+      await audit('salesman_reactivated', req.user!.id, { salesmanId: user.id, outletIds: requestedIds });
+      return toAppUser(user);
+    }
     const user = await prisma.user.create({
       data: {
         name,

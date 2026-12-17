@@ -37,7 +37,7 @@ const schema = z.object({
   contactNumber: z
     .string()
     .trim()
-    .refine((v) => v === '' || v.replace(/\D/g, '').length >= 10, 'Enter a valid 10-digit number'),
+    .refine((v) => v.replace(/\D/g, '').length >= 10, 'Enter a valid 10-digit contact number'),
 });
 
 const NEXT_VISIT_HOUR = 11; // default time for "Tomorrow" and the time picker
@@ -69,6 +69,7 @@ export default function MeetingDetailsScreen() {
   const [contactNumber, setContactNumber] = useState('');
   const [shopAddress, setShopAddress] = useState('');
   const [savedAddress, setSavedAddress] = useState(false); // picked client already has an address
+  const [savedContact, setSavedContact] = useState(false); // picked client already has a contact number
   const [dealValue, setDealValue] = useState('');
   const [order, setOrder] = useState<Order>({}); // productId -> quantity
   const hasOrder = Object.keys(order).length > 0;
@@ -124,6 +125,7 @@ export default function MeetingDetailsScreen() {
     setClientName(text);
     setClientId(null); // typing again = not the picked client any more
     setSavedAddress(false);
+    setSavedContact(false);
     clearError('clientName');
   };
 
@@ -134,6 +136,8 @@ export default function MeetingDetailsScreen() {
     setContactNumber(c.contactNumber ?? '');
     setShopAddress(c.address ?? '');
     setSavedAddress(!!c.address);
+    setSavedContact(!!c.contactNumber);
+    setErrors((e) => ({ ...e, clientName: '', businessType: '', contactNumber: '' }));
   };
 
   const chooseNone = () => {
@@ -260,7 +264,7 @@ export default function MeetingDetailsScreen() {
         {/* Client name + search */}
         <View style={styles.inputGroup}>
           <Field
-            label="Client name"
+            label="Client name *"
             value={clientName}
             onChangeText={onClientNameChange}
             placeholder="Search your clients or type a new name"
@@ -314,13 +318,13 @@ export default function MeetingDetailsScreen() {
         />
 
         <Field
-          label="Contact number (optional)"
+          label="Contact number *"
           value={contactNumber}
           onChangeText={(v) => {
             setContactNumber(v);
             clearError('contactNumber');
           }}
-          editable={!clientId}
+          editable={!savedContact}
           keyboardType="phone-pad"
           placeholder="98765 43210"
           error={errors.contactNumber}
