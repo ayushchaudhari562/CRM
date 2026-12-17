@@ -249,6 +249,8 @@ export const crmService = {
     request<DayRoute>(
       `/admin/salesmen/${encodeURIComponent(salesmanId)}/route${date ? `?date=${date}` : ''}`,
     ),
+  getSalesmanWeeklyPlan: (salesmanId: string) =>
+    request<WeeklyPlan[]>(`/admin/salesmen/${encodeURIComponent(salesmanId)}/weekly-plan`),
   getMeeting: (id: string) => request<Meeting>(`/admin/meetings/${encodeURIComponent(id)}`),
   getOutlets: () => request<Outlet[]>('/admin/outlets'),
   addSalesman: (input: CreateSalesmanInput) =>

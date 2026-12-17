@@ -25,6 +25,8 @@ import {
   Users,
   Activity,
   Plus,
+  Calendar,
+  MapPin,
 } from 'lucide-react-native';
 import { useTheme, fonts } from '../../../src/theme';
 import { LoadingView, ErrorView, Button, Field, OutletSelect } from '../../../src/components';
@@ -47,6 +49,13 @@ export default function AdminLiveMonitoringScreen() {
   const [newSalesmanPhone, setNewSalesmanPhone] = useState('');
   const [newSalesmanOutlet, setNewSalesmanOutlet] = useState<string[]>([]);
   const [addError, setAddError] = useState('');
+  const [selectedSalesman, setSelectedSalesman] = useState<SalesmanProgress | null>(null);
+
+  const weeklyPlanQuery = useQuery({
+    queryKey: ['admin-salesman-weekly-plan', selectedSalesman?.id],
+    queryFn: () => crmService.getSalesmanWeeklyPlan(selectedSalesman!.id),
+    enabled: !!selectedSalesman,
+  });
 
   const {
     data: progressList,
@@ -344,8 +353,13 @@ export default function AdminLiveMonitoringScreen() {
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
                   ]}
                 >
-                  {/* Left: Avatar + Details */}
-                  <View style={styles.salesmanCardLeft}>
+                  {/* Left: Avatar + Details (tap to view 7-day plan) */}
+                  <Pressable
+                    onPress={() => setSelectedSalesman(s)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View 7-day plan for ${s.name}`}
+                    style={({ pressed }) => [styles.salesmanCardLeft, { opacity: pressed ? 0.75 : 1 }]}
+                  >
                     <View
                       style={[
                         styles.salesmanAvatar,
@@ -395,7 +409,7 @@ export default function AdminLiveMonitoringScreen() {
                         </Text>
                       </View>
                     </View>
-                  </View>
+                  </Pressable>
 
                   {/* Right: Call & Delete Actions */}
                   <View style={styles.salesmanActions}>
@@ -604,6 +618,120 @@ export default function AdminLiveMonitoringScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* 7-Day Route Plan Modal for clicked salesman */}
+      <Modal
+        visible={!!selectedSalesman}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedSalesman(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={styles.modalBackdropPressable}
+            onPress={() => setSelectedSalesman(null)}
+          />
+          <View style={[styles.planModalCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Calendar size={18} color={theme.colors.accent} />
+                <Text style={[styles.modalTitle, { color: theme.colors.text }]} numberOfLines={1}>
+                  {selectedSalesman?.name}&apos;s 7-Day Plan
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setSelectedSalesman(null)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close 7-day plan"
+              >
+                <X size={20} color={theme.colors.muted} />
+              </Pressable>
+            </View>
+
+            {weeklyPlanQuery.isLoading ? (
+              <LoadingView message="Loading 7-day plan..." />
+            ) : weeklyPlanQuery.error ? (
+              <ErrorView
+                message={weeklyPlanQuery.error.message || 'Could not load 7-day plan'}
+                onRetry={() => weeklyPlanQuery.refetch()}
+              />
+            ) : (
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.planScroll}>
+                {(weeklyPlanQuery.data ?? []).map((day, idx) => {
+                  const dt = new Date(`${day.date}T00:00:00`);
+                  const dayLabel =
+                    idx === 0
+                      ? 'Today'
+                      : idx === 1
+                        ? 'Tomorrow'
+                        : dt.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+                  return (
+                    <View
+                      key={day.date}
+                      style={[
+                        styles.planDayCard,
+                        { backgroundColor: theme.colors.surface2, borderColor: theme.colors.border },
+                      ]}
+                    >
+                      <View style={styles.planDayHeader}>
+                        <Text style={[styles.planDayTitle, { color: theme.colors.text }]}>
+                          {dayLabel} · {day.date}
+                        </Text>
+                        <Text style={[styles.planDayCount, { color: theme.colors.muted }]}>
+                          {day.stops.length} {day.stops.length === 1 ? 'stop' : 'stops'}
+                        </Text>
+                      </View>
+                      {day.stops.length === 0 ? (
+                        <Text style={[styles.planEmptyText, { color: theme.colors.muted }]}>
+                          No plan added
+                        </Text>
+                      ) : (
+                        day.stops.map((st) => {
+                          const badgeColor =
+                            st.status === 'VISITED'
+                              ? '#10B981'
+                              : st.status === 'MISSED'
+                                ? '#EF4444'
+                                : theme.colors.accent;
+                          return (
+                            <View
+                              key={st.id}
+                              style={[styles.planStopRow, { borderTopColor: theme.colors.border }]}
+                            >
+                              <View style={{ flex: 1, gap: 2 }}>
+                                <Text style={[styles.planStopName, { color: theme.colors.text }]}>
+                                  {st.clientName}
+                                </Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                  <MapPin size={12} color={theme.colors.muted} />
+                                  <Text style={[styles.planStopSub, { color: theme.colors.muted }]}>
+                                    {st.location}
+                                  </Text>
+                                </View>
+                                {st.contactNumber ? (
+                                  <Text style={[styles.planStopSub, { color: theme.colors.muted }]}>
+                                    {st.contactNumber}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              <View style={[styles.planStatusPill, { backgroundColor: badgeColor + '20' }]}>
+                                <Text style={[styles.planStatusText, { color: badgeColor }]}>
+                                  {st.status}
+                                </Text>
+                              </View>
+                            </View>
+                          );
+                        })
+                      )}
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
+        </View>
       </Modal>
     </ScrollView>
   );
@@ -903,5 +1031,64 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 12,
     marginTop: 2,
+  },
+  planModalCard: {
+    maxHeight: '82%',
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 20,
+    gap: 14,
+  },
+  planScroll: {
+    gap: 10,
+    paddingBottom: 16,
+  },
+  planDayCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    gap: 8,
+  },
+  planDayHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  planDayTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+  },
+  planDayCount: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+  },
+  planEmptyText: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+  },
+  planStopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    borderTopWidth: 1,
+    paddingTop: 8,
+  },
+  planStopName: {
+    fontFamily: fonts.medium,
+    fontSize: 14,
+  },
+  planStopSub: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+  },
+  planStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  planStatusText: {
+    fontFamily: fonts.semibold,
+    fontSize: 10,
   },
 });

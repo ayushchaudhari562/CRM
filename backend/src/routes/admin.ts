@@ -9,7 +9,7 @@ import { audit } from '../audit';
 import { revokeAllForUser } from '../sessions';
 import { dayRoute, latestLocations } from '../tracking';
 import { adminFollowUpsQuery, adminMeetingsQuery, adminTargetsQuery, createSalesmanBody, dayRouteQuery, idParam, setTargetBody } from '../schemas';
-import type { AdminFollowUp, AdminOverview, CreateSalesmanInput, Outlet, FieldStatus, FollowUpScope, MeetingOutcome, SalesmanProgress, SetTargetInput } from '../../../src/types';
+import type { AdminFollowUp, AdminOverview, CreateSalesmanInput, Outlet, FieldStatus, FollowUpScope, MeetingOutcome, SalesmanProgress, SetTargetInput, WeeklyPlan } from '../../../src/types';
 
 /** Today's field status + numbers for every active salesman. Used by overview and monitoring. */
 async function todayProgress(): Promise<SalesmanProgress[]> {
@@ -148,6 +148,41 @@ export async function adminRoutes(app: FastifyInstance) {
     forgetUser(s.phone);
     await audit('salesman_deactivated', req.user!.id, { salesmanId: s.id, sessions });
     return { ok: true };
+  });
+
+  // 7-day route plan for a salesman (today + next 6 days, one query).
+  app.get<{ Params: { id: string } }>('/admin/salesmen/:id/weekly-plan', { schema: idParam }, async (req): Promise<WeeklyPlan[]> => {
+    const s = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, role: true } });
+    if (!s || s.role !== 'SALESMAN') throw new HttpError(404, 'not_found', 'Salesman not found.');
+    const start = istToday().date;
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 6);
+    const rows = await prisma.weeklyPlan.findMany({
+      where: { salesmanId: s.id, date: { gte: start, lte: end } },
+      include: { stops: { orderBy: { createdAt: 'asc' } } },
+      orderBy: { date: 'asc' },
+    });
+    const byDate = new Map(rows.map((p) => [p.date.toISOString().slice(0, 10), p]));
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start);
+      d.setUTCDate(d.getUTCDate() + i);
+      const dateStr = d.toISOString().slice(0, 10);
+      const plan = byDate.get(dateStr);
+      return {
+        id: plan?.id ?? '',
+        salesmanId: s.id,
+        date: dateStr,
+        stops: (plan?.stops ?? []).map((st) => ({
+          id: st.id,
+          clientName: st.clientName,
+          location: st.location,
+          contactNumber: st.contactNumber,
+          status: st.status,
+          visitedMeetingId: st.visitedMeetingId,
+          visitedAt: st.visitedAt?.toISOString() ?? null,
+        })),
+      };
+    });
   });
 
   app.get<{ Querystring: { salesmanId?: string; limit: number; outcome?: MeetingOutcome; range?: 'today' } }>('/admin/meetings', { schema: adminMeetingsQuery }, async (req) => {
