@@ -140,6 +140,12 @@ export async function salesmanRoutes(app: FastifyInstance) {
     return withFileUrls(rows.map(toMeeting));
   });
 
+  app.get<{ Params: { id: string } }>('/me/meetings/:id', { schema: idParam }, async (req) => {
+    const m = await prisma.meeting.findFirst({ where: { id: req.params.id, salesmanId: req.user!.id }, include: meetingInclude });
+    if (!m) throw new HttpError(404, 'not_found', 'Meeting not found.');
+    return (await withFileUrls([toMeeting(m)]))[0];
+  });
+
   app.get<{ Querystring: { q?: string } }>('/me/clients', { schema: clientSearchQuery }, async (req) => {
     const me = req.user!;
     const q = (req.query.q ?? '').trim();

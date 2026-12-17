@@ -106,7 +106,13 @@ export default function ClientDetailScreen() {
         Visit history ({client.meetings.length})
       </Text>
       {client.meetings.length ? (
-        client.meetings.map((m) => <VisitCard key={m.id} m={m} />)
+        client.meetings.map((m) => (
+          <VisitCard
+            key={m.id}
+            m={m}
+            onPress={() => router.push(`/(salesman)/visit/${m.id}`)}
+          />
+        ))
       ) : (
         <EmptyView title="No visits yet" description="Visits with this client will show here." />
       )}
@@ -160,7 +166,7 @@ function FollowUpRow({ f }: { f: FollowUp }) {
   );
 }
 
-function VisitCard({ m }: { m: Meeting }) {
+function VisitCard({ m, onPress }: { m: Meeting; onPress: () => void }) {
   const { theme } = useTheme();
   const outcomeColor =
     m.outcome === 'Closed'
@@ -169,7 +175,13 @@ function VisitCard({ m }: { m: Meeting }) {
         ? theme.colors.text
         : theme.colors.muted;
   return (
-    <Card style={styles.visit}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`View meeting report for ${formatDateTime(m.checkInAt)}`}
+      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+    >
+      <Card style={styles.visit}>
       <View style={styles.visitTop}>
         <Text style={[styles.visitDate, { color: theme.colors.text }]}>
           {formatDateTime(m.checkInAt)}
@@ -229,7 +241,9 @@ function VisitCard({ m }: { m: Meeting }) {
           </View>
         ) : null}
       </View>
+      <Text style={[styles.small, { color: theme.colors.accent }]}>Tap to view full report →</Text>
     </Card>
+    </Pressable>
   );
 }
 

@@ -164,6 +164,7 @@ export const crmService = {
     request<{ accepted: number }>('/me/locations', { method: 'POST', body: input }),
   getMeetings: (range: 'today' | 'week' | 'all' = 'all') =>
     request<Meeting[]>(`/me/meetings?range=${range}`),
+  getMyMeeting: (id: string) => request<Meeting>(`/me/meetings/${encodeURIComponent(id)}`),
   searchClients: (q: string) => request<Client[]>(`/me/clients?q=${encodeURIComponent(q)}`),
   getClient: (id: string) => request<ClientDetail>(`/me/clients/${encodeURIComponent(id)}`),
   getProducts: () => request<Product[]>('/products'),
