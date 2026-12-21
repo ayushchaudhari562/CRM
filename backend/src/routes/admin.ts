@@ -186,11 +186,13 @@ export async function adminRoutes(app: FastifyInstance) {
     });
   });
 
-  app.get<{ Querystring: { salesmanId?: string; limit: number; outcome?: MeetingOutcome; range?: 'today' | 'week' | 'all' } }>('/admin/meetings', { schema: adminMeetingsQuery }, async (req) => {
-    const { limit, salesmanId, outcome, range } = req.query;
+  app.get<{ Querystring: { salesmanId?: string; limit: number; outcome?: MeetingOutcome; range?: 'today' | 'week' | 'all'; date?: string } }>('/admin/meetings', { schema: adminMeetingsQuery }, async (req) => {
+    const { limit, salesmanId, outcome, range, date } = req.query;
     const today = istToday();
-    const checkInFilter =
-      range === 'today'
+    const picked = date ? istDay(date) : null;
+    const checkInFilter = picked
+      ? { gte: picked.start, lt: picked.end }
+      : range === 'today'
         ? { gte: today.start, lt: today.end }
         : range === 'week'
           ? { gte: new Date(today.start.getTime() - 6 * 86_400_000), lt: today.end }

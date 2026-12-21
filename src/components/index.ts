@@ -20,3 +20,4 @@ export * from './OlaMapView';
 export * from './WeeklyRoutePlanCard';
 export * from './OrderPicker';
 export * from './OutletSelect';
+export * from './DateFilterChip';

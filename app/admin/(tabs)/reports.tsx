@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { TrendingUp, CalendarCheck, Receipt, Phone, MapPin } from 'lucide-react-native';
 import { useTheme, fonts } from '../../../src/theme';
-import { Card, Chip, Button, LoadingView, ErrorView, EmptyView } from '../../../src/components';
+import { Card, Chip, Button, Field, DateFilterChip, LoadingView, ErrorView, EmptyView } from '../../../src/components';
 import { crmService } from '../../../src/services';
 import { formatDateTime, formatINR } from '../../../src/utils/format';
 
@@ -18,7 +18,9 @@ export default function AdminReportsTabScreen() {
   const { theme } = useTheme();
   const router = useRouter();
   const [salesmanId, setSalesmanId] = useState<string | null>(null);
+  const [salesmanQuery, setSalesmanQuery] = useState('');
   const [range, setRange] = useState<'today' | 'week' | 'all'>('all');
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
 
   const overview = useQuery({ queryKey: ['admin-overview'], queryFn: crmService.getAdminOverview });
   const salesmen = useQuery({
@@ -26,9 +28,16 @@ export default function AdminReportsTabScreen() {
     queryFn: crmService.getSalesmanProgress,
   });
   const meetings = useQuery({
-    queryKey: ['admin-meetings', salesmanId, range],
-    queryFn: () => crmService.getAllMeetings(100, salesmanId ?? undefined, range),
+    queryKey: ['admin-meetings', salesmanId, range, pickedDate],
+    queryFn: () =>
+      crmService.getAllMeetings(100, salesmanId ?? undefined, pickedDate ? undefined : range, pickedDate ?? undefined),
   });
+
+  const matchingSalesmen = useMemo(() => {
+    const q = salesmanQuery.trim().toLowerCase();
+    if (!q) return [];
+    return (salesmen.data ?? []).filter((s) => s.name.toLowerCase().includes(q)).slice(0, 6);
+  }, [salesmen.data, salesmanQuery]);
 
   if (overview.isLoading || meetings.isLoading) return <LoadingView message="Loading reports..." />;
   if (overview.error || meetings.error || !overview.data || !meetings.data) {
@@ -45,7 +54,10 @@ export default function AdminReportsTabScreen() {
   }
 
   const o = overview.data;
-  const list = meetings.data;
+  const qLower = salesmanQuery.trim().toLowerCase();
+  const list = salesmanId || !qLower
+    ? meetings.data
+    : meetings.data.filter((m) => m.salesmanName.toLowerCase().includes(qLower));
   const latest = list[0];
 
   return (
@@ -112,22 +124,50 @@ export default function AdminReportsTabScreen() {
         SALESMAN-WISE VISITS ({list.length})
       </Text>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        <Chip label="All salesmen" selected={!salesmanId} onPress={() => setSalesmanId(null)} />
-        {(salesmen.data ?? []).map((s) => (
+      <Field
+        value={salesmanQuery}
+        onChangeText={(t) => {
+          setSalesmanQuery(t);
+          if (!t.trim()) setSalesmanId(null);
+        }}
+        placeholder="Search salesman by name (default: All)"
+        autoCorrect={false}
+      />
+
+      {matchingSalesmen.length > 0 ? (
+        <View style={styles.chipsRow}>
           <Chip
-            key={s.id}
-            label={s.name}
-            selected={salesmanId === s.id}
-            onPress={() => setSalesmanId(salesmanId === s.id ? null : s.id)}
+            label="All"
+            selected={!salesmanId}
+            onPress={() => {
+              setSalesmanId(null);
+              setSalesmanQuery('');
+            }}
           />
-        ))}
-      </ScrollView>
+          {matchingSalesmen.map((s) => (
+            <Chip
+              key={s.id}
+              label={s.name}
+              selected={salesmanId === s.id}
+              onPress={() => setSalesmanId(salesmanId === s.id ? null : s.id)}
+            />
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.chipsRow}>
         {RANGES.map((r) => (
-          <Chip key={r.key} label={r.label} selected={range === r.key} onPress={() => setRange(r.key)} />
+          <Chip
+            key={r.key}
+            label={r.label}
+            selected={!pickedDate && range === r.key}
+            onPress={() => {
+              setPickedDate(null);
+              setRange(r.key);
+            }}
+          />
         ))}
+        <DateFilterChip value={pickedDate} onChange={setPickedDate} />
       </View>
 
       {list.length === 0 ? (

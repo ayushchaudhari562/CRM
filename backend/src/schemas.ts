@@ -96,6 +96,7 @@ export const adminMeetingsQuery = {
       limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
       outcome: { type: 'string', enum: ['Interested', 'Closed', 'Not interested'] },
       range: { type: 'string', enum: ['today', 'week', 'all'] },
+      date: { type: 'string', format: 'date' },
     },
   },
 } as const;

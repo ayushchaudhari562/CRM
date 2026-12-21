@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Image, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { useTheme, fonts } from '../../src/theme';
-import { Card, Chip, LoadingView, ErrorView, EmptyView } from '../../src/components';
+import { Card, Field, DateFilterChip, LoadingView, ErrorView, EmptyView } from '../../src/components';
 import { crmService } from '../../src/services';
 import { formatINR } from '../../src/utils/format';
 
@@ -18,18 +18,25 @@ export default function AdminExpensesReportScreen() {
   const { theme } = useTheme();
   const router = useRouter();
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [salesmanId, setSalesmanId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
 
   const { data = [], isLoading, error, refetch } = useQuery({
-    queryKey: ['admin-expenses', month, salesmanId],
-    queryFn: () => crmService.getAdminExpenses(month, salesmanId ?? undefined),
+    queryKey: ['admin-expenses', month],
+    queryFn: () => crmService.getAdminExpenses(month),
   });
 
-  const allSalesmen = useQuery({
-    queryKey: ['salesman-progress'],
-    queryFn: crmService.getSalesmanProgress,
-  });
+  const filteredData = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const byName = q ? data.filter((r) => r.salesmanName.toLowerCase().includes(q)) : data;
+    if (!pickedDate) return byName;
+    return byName.map((r) => ({
+      ...r,
+      dailyTravel: r.dailyTravel.filter((d) => d.date === pickedDate),
+      expenses: r.expenses.filter((e) => e.date === pickedDate),
+    }));
+  }, [data, searchQuery, pickedDate]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.bg }]}>
@@ -54,28 +61,31 @@ export default function AdminExpensesReportScreen() {
           </Pressable>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-          <Chip label="All salesmen" selected={!salesmanId} onPress={() => setSalesmanId(null)} />
-          {(allSalesmen.data ?? []).map((s) => (
-            <Chip
-              key={s.id}
-              label={s.name}
-              selected={salesmanId === s.id}
-              onPress={() => setSalesmanId(salesmanId === s.id ? null : s.id)}
-            />
-          ))}
-        </ScrollView>
+        <Field
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search salesman by name (default: All)"
+          autoCorrect={false}
+        />
+
+        <DateFilterChip
+          value={pickedDate}
+          onChange={(d) => {
+            setPickedDate(d);
+            if (d) setMonth(d.slice(0, 7));
+          }}
+        />
       </View>
 
       {isLoading ? (
         <LoadingView message="Loading expenses..." />
       ) : error ? (
         <ErrorView message={error.message} onRetry={() => refetch()} />
-      ) : data.length === 0 ? (
-        <EmptyView title="No data" description="No salesmen found for this month." />
+      ) : filteredData.length === 0 ? (
+        <EmptyView title="No data" description="No salesmen match your filter." />
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {data.map((rep) => (
+          {filteredData.map((rep) => (
             <Card key={rep.salesmanId} style={styles.card}>
               <View style={styles.headerRow}>
                 <Text style={[styles.salesmanName, { color: theme.colors.text }]}>{rep.salesmanName}</Text>

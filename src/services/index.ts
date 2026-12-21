@@ -242,9 +242,9 @@ export const crmService = {
   // Admin
   getAdminOverview: () => request<AdminOverview>('/admin/overview'),
   getSalesmanProgress: () => request<SalesmanProgress[]>('/admin/progress'),
-  getAllMeetings: (limit = 50, salesmanId?: string, range?: 'today' | 'week' | 'all') =>
+  getAllMeetings: (limit = 50, salesmanId?: string, range?: 'today' | 'week' | 'all', date?: string) =>
     request<Meeting[]>(
-      `/admin/meetings?limit=${limit}${salesmanId ? `&salesmanId=${encodeURIComponent(salesmanId)}` : ''}${range ? `&range=${range}` : ''}`,
+      `/admin/meetings?limit=${limit}${salesmanId ? `&salesmanId=${encodeURIComponent(salesmanId)}` : ''}${range ? `&range=${range}` : ''}${date ? `&date=${encodeURIComponent(date)}` : ''}`,
     ),
   /** All of today's meetings, newest first (live monitoring). */
   getTodayMeetings: () => request<Meeting[]>('/admin/meetings?range=today&limit=200'),

@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react-native';
 import { useTheme, fonts } from '../../src/theme';
-import { Card, Chip, Button, LoadingView, ErrorView, EmptyView } from '../../src/components';
+import { Card, Chip, Button, Field, DateFilterChip, LoadingView, ErrorView, EmptyView } from '../../src/components';
 import { crmService } from '../../src/services';
 import { formatTime } from '../../src/utils/format';
 
@@ -27,23 +27,24 @@ export default function AdminAttendanceReportScreen() {
   const { theme } = useTheme();
   const router = useRouter();
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [salesmanId, setSalesmanId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'monthly' | 'weekly' | 'daily'>('monthly');
 
   const { data = [], isLoading, error, refetch } = useQuery({
-    queryKey: ['admin-attendance', month, salesmanId],
-    queryFn: () => crmService.getAttendanceReport(month, salesmanId ?? undefined),
-  });
-
-  const allSalesmen = useQuery({
-    queryKey: ['salesman-progress'],
-    queryFn: crmService.getSalesmanProgress,
+    queryKey: ['admin-attendance', month],
+    queryFn: () => crmService.getAttendanceReport(month),
   });
 
   const filteredReports = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const byName = q ? data.filter((r) => r.salesmanName.toLowerCase().includes(q)) : data;
     const limit = viewMode === 'daily' ? 1 : viewMode === 'weekly' ? 7 : 31;
-    return data.map((r) => ({ ...r, records: r.records.slice(0, limit) }));
-  }, [data, viewMode]);
+    return byName.map((r) => ({
+      ...r,
+      records: pickedDate ? r.records.filter((rec) => rec.date === pickedDate) : r.records.slice(0, limit),
+    }));
+  }, [data, searchQuery, viewMode, pickedDate]);
 
   const handleExportCsv = async () => {
     const lines = ['Salesman,Month,Date,Status,Punch In,Punch Out'];
@@ -110,23 +111,28 @@ export default function AdminAttendanceReportScreen() {
             <Chip
               key={m}
               label={m === 'daily' ? 'Daily' : m === 'weekly' ? 'Weekly' : 'Monthly'}
-              selected={viewMode === m}
-              onPress={() => setViewMode(m)}
+              selected={!pickedDate && viewMode === m}
+              onPress={() => {
+                setPickedDate(null);
+                setViewMode(m);
+              }}
             />
           ))}
+          <DateFilterChip
+            value={pickedDate}
+            onChange={(d) => {
+              setPickedDate(d);
+              if (d) setMonth(d.slice(0, 7));
+            }}
+          />
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-          <Chip label="All salesmen" selected={!salesmanId} onPress={() => setSalesmanId(null)} />
-          {(allSalesmen.data ?? []).map((s) => (
-            <Chip
-              key={s.id}
-              label={s.name}
-              selected={salesmanId === s.id}
-              onPress={() => setSalesmanId(salesmanId === s.id ? null : s.id)}
-            />
-          ))}
-        </ScrollView>
+        <Field
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search salesman by name (default: All)"
+          autoCorrect={false}
+        />
       </View>
 
       {isLoading ? (

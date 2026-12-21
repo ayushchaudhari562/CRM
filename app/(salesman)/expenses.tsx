@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { ChevronLeft, ChevronRight, Plus, Receipt, X } from 'lucide-react-native';
 import { useTheme, fonts } from '../../src/theme';
-import { Card, Chip, Button, Field, LoadingView, ErrorView } from '../../src/components';
+import { Card, Chip, Button, Field, DateFilterChip, LoadingView, ErrorView } from '../../src/components';
 import { crmService } from '../../src/services';
 import { formatINR } from '../../src/utils/format';
 import type { TravelMode } from '../../src/types';
@@ -32,6 +32,7 @@ export default function SalesmanExpensesScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
   const [mode, setMode] = useState<TravelMode>('BUS');
@@ -126,7 +127,7 @@ export default function SalesmanExpensesScreen() {
         />
       </View>
 
-      <View style={styles.controls}>
+      <View style={[styles.controls, { gap: 8 }]}>
         <View style={[styles.monthBar, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
           <Pressable onPress={() => setMonth((m) => shiftMonth(m, -1))} hitSlop={10}>
             <ChevronLeft size={18} color={theme.colors.text} />
@@ -136,6 +137,13 @@ export default function SalesmanExpensesScreen() {
             <ChevronRight size={18} color={theme.colors.text} />
           </Pressable>
         </View>
+        <DateFilterChip
+          value={pickedDate}
+          onChange={(d) => {
+            setPickedDate(d);
+            if (d) setMonth(d.slice(0, 7));
+          }}
+        />
       </View>
 
       {isLoading ? (
@@ -161,12 +169,12 @@ export default function SalesmanExpensesScreen() {
 
           <Card style={styles.section}>
             <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              Bus / Train Expenses ({report.expenses.length})
+              Bus / Train Expenses ({(pickedDate ? report.expenses.filter((e) => e.date === pickedDate) : report.expenses).length})
             </Text>
-            {report.expenses.length === 0 ? (
-              <Text style={[styles.sub, { color: theme.colors.muted }]}>No Bus/Train expenses this month.</Text>
+            {(pickedDate ? report.expenses.filter((e) => e.date === pickedDate) : report.expenses).length === 0 ? (
+              <Text style={[styles.sub, { color: theme.colors.muted }]}>No Bus/Train expenses for this selection.</Text>
             ) : (
-              report.expenses.map((e) => (
+              (pickedDate ? report.expenses.filter((e) => e.date === pickedDate) : report.expenses).map((e) => (
                 <View key={e.id} style={[styles.row, { borderTopColor: theme.colors.border }]}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[styles.rowTitle, { color: theme.colors.text }]}>
@@ -189,12 +197,12 @@ export default function SalesmanExpensesScreen() {
 
           <Card style={styles.section}>
             <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              Daily Bike / Scooter Km ({report.dailyTravel.length})
+              Daily Bike / Scooter Km ({(pickedDate ? report.dailyTravel.filter((d) => d.date === pickedDate) : report.dailyTravel).length})
             </Text>
-            {report.dailyTravel.length === 0 ? (
-              <Text style={[styles.sub, { color: theme.colors.muted }]}>No GPS travel recorded this month.</Text>
+            {(pickedDate ? report.dailyTravel.filter((d) => d.date === pickedDate) : report.dailyTravel).length === 0 ? (
+              <Text style={[styles.sub, { color: theme.colors.muted }]}>No GPS travel recorded for this selection.</Text>
             ) : (
-              report.dailyTravel.map((d) => (
+              (pickedDate ? report.dailyTravel.filter((d) => d.date === pickedDate) : report.dailyTravel).map((d) => (
                 <View key={d.date} style={[styles.row, { borderTopColor: theme.colors.border }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.rowTitle, { color: theme.colors.text }]}>{d.date}</Text>
