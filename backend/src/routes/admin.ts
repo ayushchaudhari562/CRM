@@ -8,8 +8,9 @@ import { withFileUrls } from '../storage';
 import { audit } from '../audit';
 import { revokeAllForUser } from '../sessions';
 import { dayRoute, latestLocations } from '../tracking';
-import { adminFollowUpsQuery, adminMeetingsQuery, adminTargetsQuery, createSalesmanBody, dayRouteQuery, idParam, setTargetBody } from '../schemas';
-import type { AdminFollowUp, AdminOverview, CreateSalesmanInput, Outlet, FieldStatus, FollowUpScope, MeetingOutcome, SalesmanProgress, SetTargetInput, WeeklyPlan } from '../../../src/types';
+import { currentIstMonth, getMonthlyExpenseReports } from '../expenses';
+import { adminAttendanceQuery, adminFollowUpsQuery, adminMeetingsQuery, adminTargetsQuery, createSalesmanBody, dayRouteQuery, idParam, setTargetBody } from '../schemas';
+import type { AdminFollowUp, AdminOverview, AttendanceDayRecord, CreateSalesmanInput, Outlet, FieldStatus, FollowUpScope, MeetingOutcome, SalesmanAttendanceReport, SalesmanExpenseReport, SalesmanProgress, SetTargetInput, WeeklyPlan } from '../../../src/types';
 
 /** Today's field status + numbers for every active salesman. Used by overview and monitoring. */
 async function todayProgress(): Promise<SalesmanProgress[]> {
@@ -185,14 +186,20 @@ export async function adminRoutes(app: FastifyInstance) {
     });
   });
 
-  app.get<{ Querystring: { salesmanId?: string; limit: number; outcome?: MeetingOutcome; range?: 'today' } }>('/admin/meetings', { schema: adminMeetingsQuery }, async (req) => {
+  app.get<{ Querystring: { salesmanId?: string; limit: number; outcome?: MeetingOutcome; range?: 'today' | 'week' | 'all' } }>('/admin/meetings', { schema: adminMeetingsQuery }, async (req) => {
     const { limit, salesmanId, outcome, range } = req.query;
-    const today = range === 'today' ? istToday() : null;
+    const today = istToday();
+    const checkInFilter =
+      range === 'today'
+        ? { gte: today.start, lt: today.end }
+        : range === 'week'
+          ? { gte: new Date(today.start.getTime() - 6 * 86_400_000), lt: today.end }
+          : undefined;
     const rows = await prisma.meeting.findMany({
       where: {
         ...(salesmanId ? { salesmanId } : {}),
         ...(outcome ? { outcome: OUTCOME_TO_DB[outcome] } : {}),
-        ...(today ? { checkInAt: { gte: today.start, lt: today.end } } : {}),
+        ...(checkInFilter ? { checkInAt: checkInFilter } : {}),
       },
       include: meetingInclude,
       orderBy: { checkInAt: 'desc' },
@@ -200,6 +207,86 @@ export async function adminRoutes(app: FastifyInstance) {
     });
     return withFileUrls(rows.map(toMeeting));
   });
+
+  // Monthly / daily attendance report per salesman (1 query for all salesmen + month).
+  app.get<{ Querystring: { salesmanId?: string; month?: string } }>(
+    '/admin/attendance',
+    { schema: adminAttendanceQuery },
+    async (req): Promise<SalesmanAttendanceReport[]> => {
+      const IST_OFFSET = 5.5 * 3600_000;
+      const nowIst = new Date(Date.now() + IST_OFFSET);
+      const todayStr = nowIst.toISOString().slice(0, 10);
+      const month = req.query.month ?? todayStr.slice(0, 7);
+      const [y, m] = month.split('-').map(Number) as [number, number];
+      const monthStart = istDay(`${month}-01`).start;
+      const nextMonth = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+      const monthEnd = istDay(`${nextMonth}-01`).start;
+      const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const maxDay = month === todayStr.slice(0, 7) ? Number(todayStr.slice(8, 10)) : month > todayStr.slice(0, 7) ? 0 : daysInMonth;
+
+      const [salesmen, rows] = await Promise.all([
+        prisma.user.findMany({
+          where: { role: 'SALESMAN', isActive: true, ...(req.query.salesmanId ? { id: req.query.salesmanId } : {}) },
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        }),
+        prisma.attendance.findMany({
+          where: {
+            ...(req.query.salesmanId ? { salesmanId: req.query.salesmanId } : {}),
+            punchInAt: { gte: monthStart, lt: monthEnd },
+          },
+          select: { salesmanId: true, punchInAt: true, punchOutAt: true },
+          orderBy: { punchInAt: 'asc' },
+        }),
+      ]);
+
+      const bySalesman = new Map<string, Map<string, { punchInAt: Date; punchOutAt: Date | null }>>();
+      for (const r of rows) {
+        const dStr = new Date(r.punchInAt.getTime() + IST_OFFSET).toISOString().slice(0, 10);
+        let map = bySalesman.get(r.salesmanId);
+        if (!map) bySalesman.set(r.salesmanId, (map = new Map()));
+        if (!map.has(dStr)) map.set(dStr, { punchInAt: r.punchInAt, punchOutAt: r.punchOutAt });
+      }
+
+      return salesmen.map((s) => {
+        const att = bySalesman.get(s.id);
+        const records: AttendanceDayRecord[] = [];
+        let present = 0;
+        let absent = 0;
+        for (let d = 1; d <= maxDay; d++) {
+          const dateStr = `${month}-${String(d).padStart(2, '0')}`;
+          const hit = att?.get(dateStr);
+          const isSunday = new Date(`${dateStr}T00:00:00Z`).getUTCDay() === 0;
+          if (hit) {
+            present++;
+            records.push({ date: dateStr, status: 'PRESENT', punchInAt: hit.punchInAt.toISOString(), punchOutAt: hit.punchOutAt?.toISOString() ?? null });
+          } else if (!isSunday) {
+            absent++;
+            records.push({ date: dateStr, status: 'ABSENT', punchInAt: null, punchOutAt: null });
+          }
+        }
+        return {
+          salesmanId: s.id,
+          salesmanName: s.name,
+          month,
+          totalWorkingDays: present + absent,
+          totalPresentDays: present,
+          totalAbsentDays: absent,
+          records: records.reverse(), // newest day first
+        };
+      });
+    },
+  );
+
+  // Monthly expenses & travel report (Bike km, ₹100/day DA, Bus/Train receipts).
+  app.get<{ Querystring: { salesmanId?: string; month?: string } }>(
+    '/admin/expenses',
+    { schema: adminAttendanceQuery },
+    async (req): Promise<SalesmanExpenseReport[]> => {
+      const month = req.query.month ?? currentIstMonth();
+      return getMonthlyExpenseReports(month, req.query.salesmanId);
+    },
+  );
 
   app.get<{ Params: { id: string } }>('/admin/meetings/:id', { schema: idParam }, async (req) => {
     const m = await prisma.meeting.findUnique({ where: { id: req.params.id }, include: meetingInclude });

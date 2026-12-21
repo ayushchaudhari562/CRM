@@ -23,12 +23,12 @@ export async function sendNightlyRouteAlerts(now = new Date(), send: SendTemplat
   const activePlans = plans.filter((p) => p.salesman.isActive && p.stops.length > 0);
   if (!activePlans.length) return 0;
 
-  // Find active manager to receive alerts
-  const manager = await prisma.user.findFirst({
+  // Find all active managers to receive alerts
+  const managers = await prisma.user.findMany({
     where: { role: 'ADMIN', isActive: true },
     select: { id: true, phone: true },
   });
-  if (!manager) return 0;
+  if (!managers.length) return 0;
 
   let alertsSent = 0;
   const dayStr = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
@@ -47,16 +47,18 @@ export async function sendNightlyRouteAlerts(now = new Date(), send: SendTemplat
       data: { status: 'MISSED' },
     });
 
-    try {
-      await send(manager.phone, 'route_alert', [
-        plan.salesman.name,
-        `${visitedCount} of ${totalCount}`,
-        dayStr,
-        missedNames.slice(0, 150),
-      ]);
-      alertsSent++;
-    } catch (e) {
-      console.error(`Route alert failed for salesman ${plan.salesman.name}:`, (e as Error).message);
+    for (const manager of managers) {
+      try {
+        await send(manager.phone, 'route_alert', [
+          plan.salesman.name,
+          `${visitedCount} of ${totalCount}`,
+          dayStr,
+          missedNames.slice(0, 150),
+        ]);
+        alertsSent++;
+      } catch (e) {
+        console.error(`Route alert failed for salesman ${plan.salesman.name} to ${manager.phone}:`, (e as Error).message);
+      }
     }
   }
 

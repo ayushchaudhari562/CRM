@@ -33,6 +33,10 @@ import type {
   SalesmanLocation,
   WeeklyPlan,
   SetWeeklyPlanInput,
+  SalesmanAttendanceReport,
+  CreateExpenseInput,
+  ExpenseItem,
+  SalesmanExpenseReport,
 } from '../types';
 import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -230,13 +234,17 @@ export const crmService = {
     request<WeeklyPlan>(`/me/weekly-plan${date ? `?date=${encodeURIComponent(date)}` : ''}`),
   setWeeklyPlan: (input: SetWeeklyPlanInput) =>
     request<WeeklyPlan>('/me/weekly-plan', { method: 'POST', body: input }),
+  getMyExpenses: (month?: string) =>
+    request<SalesmanExpenseReport>(`/me/expenses${month ? `?month=${encodeURIComponent(month)}` : ''}`),
+  createExpense: (input: CreateExpenseInput) =>
+    request<ExpenseItem>('/me/expenses', { method: 'POST', body: input }),
 
   // Admin
   getAdminOverview: () => request<AdminOverview>('/admin/overview'),
   getSalesmanProgress: () => request<SalesmanProgress[]>('/admin/progress'),
-  getAllMeetings: (limit = 50, salesmanId?: string) =>
+  getAllMeetings: (limit = 50, salesmanId?: string, range?: 'today' | 'week' | 'all') =>
     request<Meeting[]>(
-      `/admin/meetings?limit=${limit}${salesmanId ? `&salesmanId=${encodeURIComponent(salesmanId)}` : ''}`,
+      `/admin/meetings?limit=${limit}${salesmanId ? `&salesmanId=${encodeURIComponent(salesmanId)}` : ''}${range ? `&range=${range}` : ''}`,
     ),
   /** All of today's meetings, newest first (live monitoring). */
   getTodayMeetings: () => request<Meeting[]>('/admin/meetings?range=today&limit=200'),
@@ -268,6 +276,18 @@ export const crmService = {
     request<SalesmanTargetProgress[]>(`/admin/targets${date ? `?date=${date}` : ''}`),
   setTargets: (input: SetTargetInput) =>
     request<SalesmanTargetProgress[]>('/admin/targets', { method: 'PUT', body: input }),
+  getAttendanceReport: (month?: string, salesmanId?: string) => {
+    const qs = [month ? `month=${encodeURIComponent(month)}` : '', salesmanId ? `salesmanId=${encodeURIComponent(salesmanId)}` : '']
+      .filter(Boolean)
+      .join('&');
+    return request<SalesmanAttendanceReport[]>(`/admin/attendance${qs ? `?${qs}` : ''}`);
+  },
+  getAdminExpenses: (month?: string, salesmanId?: string) => {
+    const qs = [month ? `month=${encodeURIComponent(month)}` : '', salesmanId ? `salesmanId=${encodeURIComponent(salesmanId)}` : '']
+      .filter(Boolean)
+      .join('&');
+    return request<SalesmanExpenseReport[]>(`/admin/expenses${qs ? `?${qs}` : ''}`);
+  },
 
   // TODO (backend later): uploadAttachment, transcribeVoiceNote, sendWhatsAppReminder
 };

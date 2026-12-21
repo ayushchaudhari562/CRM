@@ -4,13 +4,14 @@ import { prisma } from '../db';
 import { authenticate, forgetUser, HttpError, requireRole } from '../auth';
 import { editableUntil, followUpInclude, istDay, istToday, meetingInclude, OUTCOME_TO_DB, toFollowUp, toMeeting } from '../dto';
 import { followUpQuery, salesmanTargets } from '../planning';
-import { clientSearchQuery, createMeetingBody, createUploadBody, followUpsQuery, locationPingsBody, punchBody, syncBody, idParam, meetingsQuery, setMyTargetBody, targetsQuery, updateFollowUpBody, updateMeetingBody, weeklyPlanQuery, setWeeklyPlanBody } from '../schemas';
+import { clientSearchQuery, createExpenseBody, createMeetingBody, createUploadBody, expensesQuery, followUpsQuery, locationPingsBody, punchBody, syncBody, idParam, meetingsQuery, setMyTargetBody, targetsQuery, updateFollowUpBody, updateMeetingBody, weeklyPlanQuery, setWeeklyPlanBody } from '../schemas';
 import { saveMeeting } from '../meetings';
-import { createUpload, withFileUrls } from '../storage';
+import { createUpload, isOwnPath, withFileUrls } from '../storage';
+import { currentIstMonth, getMonthlyExpenseReports } from '../expenses';
 import { savePings } from '../tracking';
 import { audit } from '../audit';
 import { MEETING_FIELD_GROUP, SALESMAN_EDITABLE } from '../../../src/config';
-import type { ClientDetail, CreateMeetingInput, Product, FollowUpScope, CreateUploadInput, LocationPingsInput, PunchInput, SalesmanHome, SetMyTargetInput, SyncInput, SyncResult, UpdateFollowUpInput, UpdateMeetingInput } from '../../../src/types';
+import type { ClientDetail, CreateExpenseInput, CreateMeetingInput, Product, FollowUpScope, CreateUploadInput, LocationPingsInput, PunchInput, SalesmanHome, SetMyTargetInput, SyncInput, SyncResult, UpdateFollowUpInput, UpdateMeetingInput } from '../../../src/types';
 
 export async function salesmanRoutes(app: FastifyInstance) {
   app.addHook('onRequest', authenticate);
@@ -406,4 +407,44 @@ export async function salesmanRoutes(app: FastifyInstance) {
       };
     },
   );
+
+  // Expenses & Travel: monthly summary (bike km, ₹100/day DA, bus/train receipts).
+  app.get<{ Querystring: { month?: string } }>('/me/expenses', { schema: expensesQuery }, async (req) => {
+    const month = req.query.month ?? currentIstMonth();
+    const [report] = await getMonthlyExpenseReports(month, req.user!.id);
+    return report;
+  });
+
+  // Submit a Bus or Train travelling expense with optional ticket/receipt upload.
+  app.post<{ Body: CreateExpenseInput }>('/me/expenses', { schema: createExpenseBody }, async (req) => {
+    const me = req.user!;
+    const b = req.body;
+    if (b.receiptPath && !isOwnPath(me.id, b.receiptPath)) {
+      throw new HttpError(400, 'invalid_file', 'Receipt file is not valid. Please upload again.');
+    }
+    const row = await prisma.expense.create({
+      data: {
+        salesmanId: me.id,
+        date: istDay(b.date).date,
+        mode: b.mode,
+        amount: b.amount,
+        fromLocation: b.fromLocation.trim(),
+        toLocation: b.toLocation.trim(),
+        receiptUrl: b.receiptPath ?? null,
+        note: b.note?.trim() || null,
+      },
+    });
+    return {
+      id: row.id,
+      salesmanId: row.salesmanId,
+      date: row.date.toISOString().slice(0, 10),
+      mode: row.mode,
+      amount: Number(row.amount),
+      fromLocation: row.fromLocation,
+      toLocation: row.toLocation,
+      receiptUrl: null,
+      note: row.note,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
 }

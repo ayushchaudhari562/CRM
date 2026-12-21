@@ -75,6 +75,7 @@ model User {
   weeklyPlans   WeeklyPlan[]
   outlet        Outlet?        @relation(fields: [outletId], references: [id], onDelete: Restrict)
   outlets       UserOutlet[]
+  expenses      Expense[]
 
   @@index([outletId])
 }
@@ -281,6 +282,29 @@ model LocationPing {
   salesman User @relation(fields: [salesmanId], references: [id], onDelete: Cascade)
 
   @@index([salesmanId, recordedAt])
+}
+
+enum TravelMode {
+  BUS
+  TRAIN
+}
+
+// Public transport expense (Bus/Train) submitted by a salesman with optional ticket/receipt.
+model Expense {
+  id           String     @id @default(cuid())
+  salesmanId   String
+  date         DateTime   @db.Date
+  mode         TravelMode
+  amount       Decimal    @db.Decimal(12, 2)
+  fromLocation String
+  toLocation   String
+  receiptUrl   String?
+  note         String?
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+
+  salesman User @relation(fields: [salesmanId], references: [id], onDelete: Restrict)
+
+  @@index([salesmanId, date])
 }
 
 // Daily target per salesman.

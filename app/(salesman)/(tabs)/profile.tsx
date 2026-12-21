@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Phone, LogOut } from 'lucide-react-native';
 import { useTheme, fonts } from '../../../src/theme';
 import { useAppStore } from '../../../src/store';
@@ -11,6 +12,7 @@ import { usePunch, useWorkedMs } from '../../../src/utils/shift';
 
 export default function SalesmanProfileTab() {
   const { theme } = useTheme();
+  const router = useRouter();
   const { user, logout } = useAppStore();
   // Punch state lives on the server (same query as the home screen).
   const { data: home } = useQuery({ queryKey: ['home'], queryFn: crmService.getHome });
@@ -73,6 +75,13 @@ export default function SalesmanProfileTab() {
       <TargetCard />
 
       <WeeklyRoutePlanCard />
+
+      <Button
+        title="Travel & Expenses (Km / Bus / Train / DA)"
+        onPress={() => router.push('/(salesman)/expenses' as never)}
+        variant="outline"
+        size="normal"
+      />
 
       <View style={{ flex: 1 }} />
 

@@ -95,7 +95,43 @@ export const adminMeetingsQuery = {
       salesmanId: id,
       limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
       outcome: { type: 'string', enum: ['Interested', 'Closed', 'Not interested'] },
-      range: { type: 'string', enum: ['today'] },
+      range: { type: 'string', enum: ['today', 'week', 'all'] },
+    },
+  },
+} as const;
+
+export const adminAttendanceQuery = {
+  querystring: {
+    type: 'object',
+    properties: {
+      salesmanId: id,
+      month: { type: 'string', pattern: '^\\d{4}-\\d{2}$' },
+    },
+  },
+} as const;
+
+export const expensesQuery = {
+  querystring: {
+    type: 'object',
+    properties: {
+      month: { type: 'string', pattern: '^\\d{4}-\\d{2}$' },
+    },
+  },
+} as const;
+
+export const createExpenseBody = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['date', 'mode', 'amount', 'fromLocation', 'toLocation'],
+    properties: {
+      date: { type: 'string', format: 'date' },
+      mode: { type: 'string', enum: ['BUS', 'TRAIN'] },
+      amount: { type: 'number', minimum: 1, maximum: 100_000 },
+      fromLocation: str(200, 2),
+      toLocation: str(200, 2),
+      receiptPath: nullable(path),
+      note: nullable(str(500)),
     },
   },
 } as const;

@@ -1,20 +1,33 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { TrendingUp } from 'lucide-react-native';
+import { TrendingUp, CalendarCheck, Receipt, Phone, MapPin } from 'lucide-react-native';
 import { useTheme, fonts } from '../../../src/theme';
-import { Card, Button, LoadingView, ErrorView, EmptyView } from '../../../src/components';
+import { Card, Chip, Button, LoadingView, ErrorView, EmptyView } from '../../../src/components';
 import { crmService } from '../../../src/services';
 import { formatDateTime, formatINR } from '../../../src/utils/format';
+
+const RANGES = [
+  { key: 'all', label: 'All' },
+  { key: 'today', label: 'Today' },
+  { key: 'week', label: 'This Week' },
+] as const;
 
 export default function AdminReportsTabScreen() {
   const { theme } = useTheme();
   const router = useRouter();
+  const [salesmanId, setSalesmanId] = useState<string | null>(null);
+  const [range, setRange] = useState<'today' | 'week' | 'all'>('all');
+
   const overview = useQuery({ queryKey: ['admin-overview'], queryFn: crmService.getAdminOverview });
+  const salesmen = useQuery({
+    queryKey: ['salesman-progress'],
+    queryFn: crmService.getSalesmanProgress,
+  });
   const meetings = useQuery({
-    queryKey: ['admin-meetings'],
-    queryFn: () => crmService.getAllMeetings(50),
+    queryKey: ['admin-meetings', salesmanId, range],
+    queryFn: () => crmService.getAllMeetings(100, salesmanId ?? undefined, range),
   });
 
   if (overview.isLoading || meetings.isLoading) return <LoadingView message="Loading reports..." />;
@@ -68,36 +81,108 @@ export default function AdminReportsTabScreen() {
         ) : null}
       </Card>
 
+      <View style={styles.quickNavRow}>
+        <Pressable
+          onPress={() => router.push('/admin/attendance' as never)}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.quickNavCard,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <CalendarCheck size={18} color={theme.colors.accent} />
+          <Text style={[styles.quickNavTitle, { color: theme.colors.text }]}>Attendance</Text>
+          <Text style={[styles.subText, { color: theme.colors.muted }]}>Daily & monthly</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push('/admin/expenses' as never)}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.quickNavCard,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Receipt size={18} color={theme.colors.accent} />
+          <Text style={[styles.quickNavTitle, { color: theme.colors.text }]}>Expenses & DA</Text>
+          <Text style={[styles.subText, { color: theme.colors.muted }]}>Km, Bus/Train, ₹100</Text>
+        </Pressable>
+      </View>
+
       <Text style={[styles.sectionHeading, { color: theme.colors.muted }]}>
-        RECENT LOGGED VISITS
+        SALESMAN-WISE VISITS ({list.length})
       </Text>
 
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+        <Chip label="All salesmen" selected={!salesmanId} onPress={() => setSalesmanId(null)} />
+        {(salesmen.data ?? []).map((s) => (
+          <Chip
+            key={s.id}
+            label={s.name}
+            selected={salesmanId === s.id}
+            onPress={() => setSalesmanId(salesmanId === s.id ? null : s.id)}
+          />
+        ))}
+      </ScrollView>
+
+      <View style={styles.chipsRow}>
+        {RANGES.map((r) => (
+          <Chip key={r.key} label={r.label} selected={range === r.key} onPress={() => setRange(r.key)} />
+        ))}
+      </View>
+
       {list.length === 0 ? (
-        <EmptyView title="No visits yet" description="Visits logged by your team will show here." />
+        <EmptyView title="No visits yet" description="No visits match this salesman or date range." />
       ) : (
         <View style={styles.reportsList}>
-          {list.map((m) => (
-            <Card key={m.id} surface="surface" style={styles.meetingItemCard}>
-              <View style={styles.itemHeader}>
-                <View style={styles.itemInfo}>
-                  <Text style={[styles.clientName, { color: theme.colors.text }]}>
-                    {m.clientName}
-                  </Text>
-                  <Text style={[styles.subText, { color: theme.colors.muted }]}>
-                    {m.salesmanName} · {m.outcome} · {formatDateTime(m.checkInAt)}
-                  </Text>
+          {list.map((m) => {
+            const addr = m.clientAddress ?? m.location?.address;
+            return (
+              <Card key={m.id} surface="surface" style={styles.meetingItemCard}>
+                <View style={styles.itemHeader}>
+                  <View style={styles.itemInfo}>
+                    <Text style={[styles.clientName, { color: theme.colors.text }]}>
+                      {m.clientName}
+                    </Text>
+                    <Text style={[styles.subText, { color: theme.colors.muted }]}>
+                      {m.salesmanName} · {m.outcome} · {formatDateTime(m.checkInAt)}
+                    </Text>
+                    {m.contactNumber ? (
+                      <Pressable
+                        onPress={() => Linking.openURL(`tel:${m.contactNumber!.replace(/\s+/g, '')}`)}
+                        style={styles.metaRow}
+                      >
+                        <Phone size={12} color={theme.colors.accent} />
+                        <Text style={[styles.subText, { color: theme.colors.accent }]}>
+                          {m.contactNumber}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    {addr ? (
+                      <View style={styles.metaRow}>
+                        <MapPin size={12} color={theme.colors.muted} />
+                        <Text style={[styles.subText, { color: theme.colors.muted, flex: 1 }]} numberOfLines={1}>
+                          {addr}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {m.note ? (
+                      <Text style={[styles.subText, { color: theme.colors.text }]} numberOfLines={2}>
+                        {m.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Button
+                    title="View"
+                    onPress={() => router.push(`/admin/report/${m.id}`)}
+                    variant="outline"
+                    size="small"
+                    fullWidth={false}
+                    accessibilityLabel={`View report for ${m.clientName}`}
+                  />
                 </View>
-                <Button
-                  title="View"
-                  onPress={() => router.push(`/admin/report/${m.id}`)}
-                  variant="outline"
-                  size="small"
-                  fullWidth={false}
-                  accessibilityLabel={`View report for ${m.clientName}`}
-                />
-              </View>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </View>
       )}
     </ScrollView>
@@ -166,5 +251,32 @@ const styles = StyleSheet.create({
   subText: {
     fontFamily: fonts.regular,
     fontSize: 12,
+  },
+  quickNavRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  quickNavCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    gap: 4,
+  },
+  quickNavTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+    marginTop: 4,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
   },
 });

@@ -335,3 +335,69 @@ export interface SetWeeklyPlanInput {
     contactNumber?: string | null;
   }[];
 }
+
+// ---------- Attendance Report ----------
+
+export interface AttendanceDayRecord {
+  date: string; // YYYY-MM-DD
+  status: 'PRESENT' | 'ABSENT';
+  punchInAt: string | null;
+  punchOutAt: string | null;
+}
+
+export interface SalesmanAttendanceReport {
+  salesmanId: string;
+  salesmanName: string;
+  month: string; // YYYY-MM
+  totalWorkingDays: number;
+  totalPresentDays: number;
+  totalAbsentDays: number;
+  records: AttendanceDayRecord[];
+}
+
+// ---------- Expenses & Travel ----------
+
+export type TravelMode = 'BUS' | 'TRAIN';
+
+export interface DailyTravelSummary {
+  date: string; // YYYY-MM-DD
+  km: number;
+  startLocation: string | null;
+  endLocation: string | null;
+}
+
+export interface ExpenseItem {
+  id: string;
+  salesmanId: string;
+  date: string; // YYYY-MM-DD
+  mode: TravelMode;
+  amount: number;
+  fromLocation: string;
+  toLocation: string;
+  receiptUrl: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface CreateExpenseInput {
+  date: string; // YYYY-MM-DD
+  mode: TravelMode;
+  amount: number;
+  fromLocation: string;
+  toLocation: string;
+  receiptPath?: string | null;
+  note?: string | null;
+}
+
+export interface SalesmanExpenseReport {
+  salesmanId: string;
+  salesmanName: string;
+  month: string; // YYYY-MM
+  bikeKmTotal: number;
+  daDays: number;
+  daAmount: number;
+  busTrainTotal: number;
+  grandTotal: number;
+  dailyTravel: DailyTravelSummary[];
+  expenses: ExpenseItem[];
+}

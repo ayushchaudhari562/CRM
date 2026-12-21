@@ -55,7 +55,7 @@ export async function createUpload(salesmanId: string, kind: UploadKind, content
 const urlCache = new Map<string, { url: string; expiresAt: number }>();
 
 /** Signed read URLs for many paths in ONE storage call. Missing / unknown paths map to null. */
-async function signedUrls(paths: string[]): Promise<Map<string, string | null>> {
+export async function signedUrls(paths: string[]): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>();
   const now = Date.now();
   const todo = [...new Set(paths)].filter((p) => {

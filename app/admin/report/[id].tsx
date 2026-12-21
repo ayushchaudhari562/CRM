@@ -1,9 +1,9 @@
 // Admin: one visit in detail + that salesman's visits on the same day. Data from the API.
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Image, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Image, Modal, Linking } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, Camera, MapPin, Mic, Paperclip, Store, X, Eye } from 'lucide-react-native';
+import { ChevronLeft, Camera, MapPin, Mic, Paperclip, Phone, Store, X, Eye } from 'lucide-react-native';
 import { useTheme, fonts } from '../../../src/theme';
 import {
   Card,
@@ -94,6 +94,20 @@ export default function AdminMeetingReportScreen() {
 
         {/* Outcome + deal */}
         <Card style={styles.gap8}>
+          {m.contactNumber ? (
+            <Pressable
+              onPress={() => Linking.openURL(`tel:${m.contactNumber!.replace(/\s+/g, '')}`)}
+              style={[styles.rowBetween, { paddingBottom: 4 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${m.clientName} at ${m.contactNumber}`}
+            >
+              <View style={styles.iconRow}>
+                <Phone size={15} color={theme.colors.accent} />
+                <Text style={[styles.label, muted]}>Dealer phone</Text>
+              </View>
+              <Text style={[styles.value, { color: theme.colors.accent }]}>{m.contactNumber}</Text>
+            </Pressable>
+          ) : null}
           <View style={styles.rowBetween}>
             <Text style={[styles.label, muted]}>Outcome</Text>
             <Text
