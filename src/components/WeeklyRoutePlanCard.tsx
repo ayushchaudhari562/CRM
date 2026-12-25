@@ -35,6 +35,7 @@ interface StopDraft {
   clientName: string;
   location: string;
   contactNumber: string;
+  note: string;
 }
 
 function formatDateStr(d: Date): string {
@@ -70,9 +71,9 @@ export function WeeklyRoutePlanCard() {
   const [modalOpen, setModalOpen] = useState(false);
   const [clientCountInput, setClientCountInput] = useState('3');
   const [stopsDraft, setStopsDraft] = useState<StopDraft[]>([
-    { clientName: '', location: '', contactNumber: '' },
-    { clientName: '', location: '', contactNumber: '' },
-    { clientName: '', location: '', contactNumber: '' },
+    { clientName: '', location: '', contactNumber: '', note: '' },
+    { clientName: '', location: '', contactNumber: '', note: '' },
+    { clientName: '', location: '', contactNumber: '', note: '' },
   ]);
 
   const { data: plan, isLoading } = useQuery({
@@ -81,7 +82,7 @@ export function WeeklyRoutePlanCard() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (input: { date: string; stops: { clientName: string; location: string; contactNumber?: string | null }[] }) =>
+    mutationFn: (input: { date: string; stops: { clientName: string; location: string; contactNumber?: string | null; note?: string | null }[] }) =>
       crmService.setWeeklyPlan(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['weekly-plan'] });
@@ -99,14 +100,15 @@ export function WeeklyRoutePlanCard() {
           clientName: s.clientName,
           location: s.location,
           contactNumber: s.contactNumber || '',
+          note: s.note || '',
         })),
       );
       setClientCountInput(String(plan.stops.length));
     } else {
       setStopsDraft([
-        { clientName: '', location: '', contactNumber: '' },
-        { clientName: '', location: '', contactNumber: '' },
-        { clientName: '', location: '', contactNumber: '' },
+        { clientName: '', location: '', contactNumber: '', note: '' },
+        { clientName: '', location: '', contactNumber: '', note: '' },
+        { clientName: '', location: '', contactNumber: '', note: '' },
       ]);
       setClientCountInput('3');
     }
@@ -124,6 +126,7 @@ export function WeeklyRoutePlanCard() {
             clientName: '',
             location: '',
             contactNumber: '',
+            note: '',
           }));
           return [...prev, ...added];
         } else if (count < prev.length) {
@@ -143,7 +146,7 @@ export function WeeklyRoutePlanCard() {
   };
 
   const addStopRow = () => {
-    setStopsDraft((prev) => [...prev, { clientName: '', location: '', contactNumber: '' }]);
+    setStopsDraft((prev) => [...prev, { clientName: '', location: '', contactNumber: '', note: '' }]);
     setClientCountInput(String(stopsDraft.length + 1));
   };
 
@@ -175,6 +178,7 @@ export function WeeklyRoutePlanCard() {
       clientName: s.clientName.trim(),
       location: s.location.trim(),
       contactNumber: s.contactNumber.trim(),
+      note: s.note.trim() || null,
     }));
 
     saveMutation.mutate({
@@ -378,6 +382,15 @@ export function WeeklyRoutePlanCard() {
                     onChangeText={(t) => updateStopDraft(idx, 'contactNumber', t)}
                     keyboardType="phone-pad"
                   />
+
+                  <Field
+                    label="Note / Landmark (Optional)"
+                    placeholder="e.g. Near old petrol pump / unknown area details"
+                    value={item.note}
+                    onChangeText={(t) => updateStopDraft(idx, 'note', t)}
+                    multiline
+                    maxLength={300}
+                  />
                 </View>
               ))}
 
@@ -516,6 +529,12 @@ function StopItem({ stop, index }: { stop: PlannedStop; index: number }) {
               {stop.contactNumber}
             </Text>
           </View>
+        ) : null}
+
+        {stop.note ? (
+          <Text style={[styles.stopPhoneText, { color: theme.colors.text }]} numberOfLines={2}>
+            Note: {stop.note}
+          </Text>
         ) : null}
       </View>
     </View>

@@ -334,6 +334,7 @@ export async function salesmanRoutes(app: FastifyInstance) {
           clientName: s.clientName,
           location: s.location,
           contactNumber: s.contactNumber,
+          note: s.note,
           status: s.status,
           visitedMeetingId: s.visitedMeetingId,
           visitedAt: s.visitedAt?.toISOString() ?? null,
@@ -343,7 +344,7 @@ export async function salesmanRoutes(app: FastifyInstance) {
   );
 
   // Weekly Route Plan: create or replace planned stops for a date
-  app.post<{ Body: { date: string; stops: { clientName: string; location: string; contactNumber?: string | null }[] } }>(
+  app.post<{ Body: { date: string; stops: { clientName: string; location: string; contactNumber?: string | null; note?: string | null }[] } }>(
     '/me/weekly-plan',
     { schema: setWeeklyPlanBody },
     async (req) => {
@@ -367,6 +368,7 @@ export async function salesmanRoutes(app: FastifyInstance) {
                   clientName: s.clientName.trim(),
                   location: s.location.trim(),
                   contactNumber: s.contactNumber?.trim() || null,
+                  note: s.note?.trim() || null,
                   status: 'PENDING',
                 })),
               },
@@ -387,6 +389,7 @@ export async function salesmanRoutes(app: FastifyInstance) {
               clientName: s.clientName.trim(),
               location: s.location.trim(),
               contactNumber: s.contactNumber?.trim() || null,
+              note: s.note?.trim() || null,
               status: 'PENDING',
             })),
           });
@@ -413,6 +416,7 @@ export async function salesmanRoutes(app: FastifyInstance) {
           clientName: s.clientName,
           location: s.location,
           contactNumber: s.contactNumber,
+          note: s.note,
           status: s.status,
           visitedMeetingId: s.visitedMeetingId,
           visitedAt: s.visitedAt?.toISOString() ?? null,

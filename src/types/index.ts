@@ -315,6 +315,7 @@ export interface PlannedStop {
   clientName: string;
   location: string;
   contactNumber: string | null;
+  note: string | null;
   status: PlannedStopStatus;
   visitedMeetingId: string | null;
   visitedAt: string | null;
@@ -333,6 +334,7 @@ export interface SetWeeklyPlanInput {
     clientName: string;
     location: string;
     contactNumber?: string | null;
+    note?: string | null;
   }[];
 }
 

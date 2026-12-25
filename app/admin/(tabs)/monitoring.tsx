@@ -715,6 +715,11 @@ export default function AdminLiveMonitoringScreen() {
                                     {st.contactNumber}
                                   </Text>
                                 ) : null}
+                                {st.note ? (
+                                  <Text style={[styles.planStopSub, { color: theme.colors.text }]}>
+                                    Note: {st.note}
+                                  </Text>
+                                ) : null}
                               </View>
                               <View style={[styles.planStatusPill, { backgroundColor: badgeColor + '20' }]}>
                                 <Text style={[styles.planStatusText, { color: badgeColor }]}>

@@ -394,6 +394,7 @@ model PlannedStop {
   clientName       String
   location         String
   contactNumber    String?
+  note             String?
   status           PlannedStopStatus @default(PENDING)
   visitedMeetingId String?
   visitedAt        DateTime?         @db.Timestamptz(3)

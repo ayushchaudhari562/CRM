@@ -178,6 +178,7 @@ export async function adminRoutes(app: FastifyInstance) {
           clientName: st.clientName,
           location: st.location,
           contactNumber: st.contactNumber,
+          note: st.note,
           status: st.status,
           visitedMeetingId: st.visitedMeetingId,
           visitedAt: st.visitedAt?.toISOString() ?? null,

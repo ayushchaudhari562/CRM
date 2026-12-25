@@ -283,6 +283,7 @@ export const setWeeklyPlanBody = {
             clientName: { type: 'string', minLength: 1, maxLength: 100 },
             location: { type: 'string', minLength: 1, maxLength: 200 },
             contactNumber: { type: ['string', 'null'], maxLength: 20 },
+            note: { type: ['string', 'null'], maxLength: 300 },
           },
         },
       },
