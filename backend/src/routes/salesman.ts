@@ -6,6 +6,7 @@ import { editableUntil, followUpInclude, istDay, istToday, meetingInclude, OUTCO
 import { followUpQuery, salesmanTargets } from '../planning';
 import { clientSearchQuery, createExpenseBody, createMeetingBody, createUploadBody, expensesQuery, followUpsQuery, locationPingsBody, punchBody, syncBody, idParam, meetingsQuery, setMyTargetBody, targetsQuery, updateFollowUpBody, updateMeetingBody, weeklyPlanQuery, setWeeklyPlanBody } from '../schemas';
 import { saveMeeting } from '../meetings';
+import { notifyFullPlanSaved } from '../routeAlerts';
 import { createUpload, isOwnPath, withFileUrls } from '../storage';
 import { currentIstMonth, getMonthlyExpenseReports } from '../expenses';
 import { savePings } from '../tracking';
@@ -318,6 +319,12 @@ export async function salesmanRoutes(app: FastifyInstance) {
       if (!plan) {
         return { id: '', salesmanId: me.id, date: d.toISOString().slice(0, 10), stops: [] };
       }
+      if (plan.stops.length) {
+        notifyFullPlanSaved(me).catch((e: Error) =>
+          console.error(`Weekly plan notification error: ${e.message}`),
+        );
+      }
+
       return {
         id: plan.id,
         salesmanId: plan.salesmanId,
@@ -390,6 +397,12 @@ export async function salesmanRoutes(app: FastifyInstance) {
           include: { stops: { orderBy: { createdAt: 'asc' } } },
         });
       });
+
+      if (plan.stops.length) {
+        notifyFullPlanSaved(me).catch((e: Error) =>
+          console.error(`Weekly plan notification error: ${e.message}`),
+        );
+      }
 
       return {
         id: plan.id,

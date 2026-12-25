@@ -73,12 +73,16 @@ function messagingConfig() {
       otp: need('WHATSAPP_OTP_TEMPLATE'),
       reminder: need('WHATSAPP_REMINDER_TEMPLATE'),
       route_alert: process.env.WHATSAPP_ROUTE_ALERT_TEMPLATE?.trim() || 'jta_route_alert',
+      plan_salesman: process.env.WHATSAPP_PLAN_SALESMAN_TEMPLATE?.trim() || 'jta_plan_salesman',
+      plan_manager: process.env.WHATSAPP_PLAN_MANAGER_TEMPLATE?.trim() || 'jta_plan_manager',
     },
     // A template exists per language code ("en" and "en_US" are different): it must match what Meta shows.
     languages: {
       otp: process.env.WHATSAPP_OTP_LANG?.trim() || process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'en',
       reminder: process.env.WHATSAPP_REMINDER_LANG?.trim() || process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'en',
       route_alert: process.env.WHATSAPP_ROUTE_ALERT_LANG?.trim() || process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'en_US',
+      plan_salesman: process.env.WHATSAPP_PLAN_SALESMAN_LANG?.trim() || process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'en_US',
+      plan_manager: process.env.WHATSAPP_PLAN_MANAGER_LANG?.trim() || process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'en_US',
     },
   } as const;
 }

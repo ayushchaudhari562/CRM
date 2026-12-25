@@ -27,6 +27,7 @@ import { useTheme, fonts } from '../theme';
 import { Card } from './Card';
 import { Button } from './Button';
 import { Field } from './Field';
+import { LocationAutocompleteField } from './LocationAutocompleteField';
 import { crmService } from '../services';
 import type { PlannedStop, PlannedStopStatus } from '../types';
 
@@ -164,12 +165,16 @@ export function WeeklyRoutePlanCard() {
         Alert.alert('Required', `Please enter Location for Stop #${i + 1}`);
         return;
       }
+      if (s.contactNumber.replace(/\D/g, '').length < 10) {
+        Alert.alert('Required', `Please enter a valid 10-digit Phone Number for Stop #${i + 1}`);
+        return;
+      }
     }
 
     const payload = stopsDraft.map((s) => ({
       clientName: s.clientName.trim(),
       location: s.location.trim(),
-      contactNumber: s.contactNumber.trim() ? s.contactNumber.trim() : null,
+      contactNumber: s.contactNumber.trim(),
     }));
 
     saveMutation.mutate({
@@ -359,15 +364,15 @@ export function WeeklyRoutePlanCard() {
                     onChangeText={(t) => updateStopDraft(idx, 'clientName', t)}
                   />
 
-                  <Field
+                  <LocationAutocompleteField
                     label="Planned Location / Area *"
-                    placeholder="e.g. Civil Lines, Kanpur"
+                    placeholder="Search area or city (e.g. Civil Lines, Kanpur)"
                     value={item.location}
                     onChangeText={(t) => updateStopDraft(idx, 'location', t)}
                   />
 
                   <Field
-                    label="Phone Number (Optional)"
+                    label="Phone Number *"
                     placeholder="e.g. 9876543210"
                     value={item.contactNumber}
                     onChangeText={(t) => updateStopDraft(idx, 'contactNumber', t)}

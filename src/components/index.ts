@@ -21,3 +21,4 @@ export * from './WeeklyRoutePlanCard';
 export * from './OrderPicker';
 export * from './OutletSelect';
 export * from './DateFilterChip';
+export * from './LocationAutocompleteField';

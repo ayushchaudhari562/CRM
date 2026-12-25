@@ -2,7 +2,7 @@ import { env } from './env';
 import { prisma } from './db';
 import { buildApp } from './app';
 import { remindersEnabled, sendDueReminders } from './reminders';
-import { sendNightlyRouteAlerts } from './routeAlerts';
+import { sendMorningPlanAlerts, sendNightlyRouteAlerts } from './routeAlerts';
 import { ensureAdmins } from './admins';
 
 const app = buildApp();
@@ -18,6 +18,10 @@ if (remindersEnabled()) {
   const run = () => sendDueReminders().catch((e: Error) => console.error(`Reminder job: ${e.message}`));
   setInterval(run, 5 * 60_000).unref();
   setTimeout(run, 30_000).unref();
+
+  const runMorningPlans = () => sendMorningPlanAlerts().catch((e: Error) => console.error(`Morning plan job: ${e.message}`));
+  setInterval(runMorningPlans, 5 * 60_000).unref();
+  setTimeout(runMorningPlans, 35_000).unref();
 
   const runRouteAlerts = () => sendNightlyRouteAlerts().catch((e: Error) => console.error(`Route alert job: ${e.message}`));
   setInterval(runRouteAlerts, 5 * 60_000).unref();

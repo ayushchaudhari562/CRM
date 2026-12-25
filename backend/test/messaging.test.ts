@@ -14,7 +14,13 @@ after(() => {
   globalThis.fetch = realFetch;
   console.info = realInfo;
 });
-const meta = { provider: 'meta', token: 'EAAtest', phoneNumberId: '123456789012345', templates: { otp: 'jta_login_otp', reminder: 'jta_visit_reminder', route_alert: 'jta_route_alert' }, languages: { otp: 'en_US', reminder: 'en', route_alert: 'en_US' } } as const;
+const meta = {
+  provider: 'meta',
+  token: 'EAAtest',
+  phoneNumberId: '123456789012345',
+  templates: { otp: 'jta_login_otp', reminder: 'jta_visit_reminder', route_alert: 'jta_route_alert', plan_salesman: 'jta_plan_salesman', plan_manager: 'jta_plan_manager' },
+  languages: { otp: 'en_US', reminder: 'en', route_alert: 'en_US', plan_salesman: 'en_US', plan_manager: 'en_US' },
+} as const;
 const metaError = (status: number, code: number, headers: Record<string, string> = {}) =>
   (async () => new Response(JSON.stringify({ error: { code, message: 'x' } }), { status, headers })) as unknown as typeof fetch;
 

@@ -119,7 +119,7 @@ describe('POST /auth/request-otp', () => {
   });
 
   it('sender down -> 503 (not 500) and the code is cancelled', async () => {
-    env.messaging = { provider: 'meta', token: 't', phoneNumberId: '1', templates: { otp: 'a', reminder: 'b', route_alert: 'c' }, languages: { otp: 'en', reminder: 'en', route_alert: 'en' } };
+    env.messaging = { provider: 'meta', token: 't', phoneNumberId: '1', templates: { otp: 'a', reminder: 'b', route_alert: 'c', plan_salesman: 'd', plan_manager: 'e' }, languages: { otp: 'en', reminder: 'en', route_alert: 'en', plan_salesman: 'en', plan_manager: 'en' } };
     globalThis.fetch = (async () => new Response('{"error":{"code":2}}', { status: 500 })) as typeof fetch;
     const r = await ask();
     assert.equal(r.statusCode, 503);
@@ -214,7 +214,7 @@ describe('sessions', () => {
 
 // Store review account: a fixed code for ONE salesman number, no WhatsApp message, and nothing else.
 describe('demo login (store reviewers)', () => {
-  const metaCfg = { provider: 'meta', token: 't', phoneNumberId: '1', templates: { otp: 'a', reminder: 'b', route_alert: 'c' }, languages: { otp: 'en', reminder: 'en', route_alert: 'en' } } as const;
+  const metaCfg = { provider: 'meta', token: 't', phoneNumberId: '1', templates: { otp: 'a', reminder: 'b', route_alert: 'c', plan_salesman: 'd', plan_manager: 'e' }, languages: { otp: 'en', reminder: 'en', route_alert: 'en', plan_salesman: 'en', plan_manager: 'en' } } as const;
   let sent: number;
   beforeEach(() => {
     sent = 0;
