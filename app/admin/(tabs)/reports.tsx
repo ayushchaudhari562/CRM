@@ -1,64 +1,53 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { TrendingUp, CalendarCheck, Receipt, Phone, MapPin } from 'lucide-react-native';
+import { TrendingUp, CalendarCheck, Receipt, ChevronRight } from 'lucide-react-native';
 import { useTheme, fonts } from '../../../src/theme';
-import { Card, Chip, Button, Field, DateFilterChip, LoadingView, ErrorView, EmptyView } from '../../../src/components';
+import { Card, Button, Field, LoadingView, ErrorView, EmptyView } from '../../../src/components';
 import { crmService } from '../../../src/services';
-import { formatDateTime, formatINR } from '../../../src/utils/format';
-
-const RANGES = [
-  { key: 'all', label: 'All' },
-  { key: 'today', label: 'Today' },
-  { key: 'week', label: 'This Week' },
-] as const;
+import { formatINR } from '../../../src/utils/format';
 
 export default function AdminReportsTabScreen() {
   const { theme } = useTheme();
   const router = useRouter();
-  const [salesmanId, setSalesmanId] = useState<string | null>(null);
   const [salesmanQuery, setSalesmanQuery] = useState('');
-  const [range, setRange] = useState<'today' | 'week' | 'all'>('all');
-  const [pickedDate, setPickedDate] = useState<string | null>(null);
 
   const overview = useQuery({ queryKey: ['admin-overview'], queryFn: crmService.getAdminOverview });
   const salesmen = useQuery({
     queryKey: ['salesman-progress'],
     queryFn: crmService.getSalesmanProgress,
   });
-  const meetings = useQuery({
-    queryKey: ['admin-meetings', salesmanId, range, pickedDate],
-    queryFn: () =>
-      crmService.getAllMeetings(100, salesmanId ?? undefined, pickedDate ? undefined : range, pickedDate ?? undefined),
+  const latestMeeting = useQuery({
+    queryKey: ['admin-meetings-latest'],
+    queryFn: () => crmService.getAllMeetings(1),
   });
 
-  const matchingSalesmen = useMemo(() => {
+  const filteredSalesmen = useMemo(() => {
+    const list = salesmen.data ?? [];
     const q = salesmanQuery.trim().toLowerCase();
-    if (!q) return [];
-    return (salesmen.data ?? []).filter((s) => s.name.toLowerCase().includes(q)).slice(0, 6);
+    if (!q) return list;
+    return list.filter(
+      (s) => s.name.toLowerCase().includes(q) || (s.phone ?? '').includes(q),
+    );
   }, [salesmen.data, salesmanQuery]);
 
-  if (overview.isLoading || meetings.isLoading) return <LoadingView message="Loading reports..." />;
-  if (overview.error || meetings.error || !overview.data || !meetings.data) {
-    const err = overview.error ?? meetings.error;
+  if (overview.isLoading || salesmen.isLoading) return <LoadingView message="Loading reports..." />;
+  if (overview.error || salesmen.error || !overview.data || !salesmen.data) {
+    const err = overview.error ?? salesmen.error;
     return (
       <ErrorView
         message={err?.message ?? 'Could not load reports'}
         onRetry={() => {
           overview.refetch();
-          meetings.refetch();
+          salesmen.refetch();
         }}
       />
     );
   }
 
   const o = overview.data;
-  const qLower = salesmanQuery.trim().toLowerCase();
-  const list = salesmanId || !qLower
-    ? meetings.data
-    : meetings.data.filter((m) => m.salesmanName.toLowerCase().includes(qLower));
-  const latest = list[0];
+  const latest = latestMeeting.data?.[0];
 
   return (
     <ScrollView
@@ -121,108 +110,53 @@ export default function AdminReportsTabScreen() {
       </View>
 
       <Text style={[styles.sectionHeading, { color: theme.colors.muted }]}>
-        SALESMAN-WISE VISITS ({list.length})
+        SALESMAN-WISE REPORTS ({filteredSalesmen.length})
       </Text>
 
       <Field
         value={salesmanQuery}
-        onChangeText={(t) => {
-          setSalesmanQuery(t);
-          if (!t.trim()) setSalesmanId(null);
-        }}
+        onChangeText={setSalesmanQuery}
         placeholder="Search salesman by name (default: All)"
         autoCorrect={false}
       />
 
-      {matchingSalesmen.length > 0 ? (
-        <View style={styles.chipsRow}>
-          <Chip
-            label="All"
-            selected={!salesmanId}
-            onPress={() => {
-              setSalesmanId(null);
-              setSalesmanQuery('');
-            }}
-          />
-          {matchingSalesmen.map((s) => (
-            <Chip
-              key={s.id}
-              label={s.name}
-              selected={salesmanId === s.id}
-              onPress={() => setSalesmanId(salesmanId === s.id ? null : s.id)}
-            />
-          ))}
-        </View>
-      ) : null}
-
-      <View style={styles.chipsRow}>
-        {RANGES.map((r) => (
-          <Chip
-            key={r.key}
-            label={r.label}
-            selected={!pickedDate && range === r.key}
-            onPress={() => {
-              setPickedDate(null);
-              setRange(r.key);
-            }}
-          />
-        ))}
-        <DateFilterChip value={pickedDate} onChange={setPickedDate} />
-      </View>
-
-      {list.length === 0 ? (
-        <EmptyView title="No visits yet" description="No visits match this salesman or date range." />
+      {filteredSalesmen.length === 0 ? (
+        <EmptyView title="No salesmen found" description="Try another name." />
       ) : (
         <View style={styles.reportsList}>
-          {list.map((m) => {
-            const addr = m.clientAddress ?? m.location?.address;
-            return (
-              <Card key={m.id} surface="surface" style={styles.meetingItemCard}>
+          {filteredSalesmen.map((s) => (
+            <Pressable
+              key={s.id}
+              onPress={() =>
+                router.push({
+                  pathname: '/admin/salesman/[id]',
+                  params: { id: s.id, name: s.name },
+                } as never)
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`Open visits for ${s.name}`}
+              style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+            >
+              <Card surface="surface" style={styles.meetingItemCard}>
                 <View style={styles.itemHeader}>
+                  <View style={styles.avatar}>
+                    <Text style={[styles.avatarText, { color: theme.colors.accent }]}>
+                      {s.initials}
+                    </Text>
+                  </View>
                   <View style={styles.itemInfo}>
                     <Text style={[styles.clientName, { color: theme.colors.text }]}>
-                      {m.clientName}
+                      {s.name}
                     </Text>
                     <Text style={[styles.subText, { color: theme.colors.muted }]}>
-                      {m.salesmanName} · {m.outcome} · {formatDateTime(m.checkInAt)}
+                      {s.status} · {s.visits} {s.visits === 1 ? 'visit' : 'visits'} today
                     </Text>
-                    {m.contactNumber ? (
-                      <Pressable
-                        onPress={() => Linking.openURL(`tel:${m.contactNumber!.replace(/\s+/g, '')}`)}
-                        style={styles.metaRow}
-                      >
-                        <Phone size={12} color={theme.colors.accent} />
-                        <Text style={[styles.subText, { color: theme.colors.accent }]}>
-                          {m.contactNumber}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                    {addr ? (
-                      <View style={styles.metaRow}>
-                        <MapPin size={12} color={theme.colors.muted} />
-                        <Text style={[styles.subText, { color: theme.colors.muted, flex: 1 }]} numberOfLines={1}>
-                          {addr}
-                        </Text>
-                      </View>
-                    ) : null}
-                    {m.note ? (
-                      <Text style={[styles.subText, { color: theme.colors.text }]} numberOfLines={2}>
-                        {m.note}
-                      </Text>
-                    ) : null}
                   </View>
-                  <Button
-                    title="View"
-                    onPress={() => router.push(`/admin/report/${m.id}`)}
-                    variant="outline"
-                    size="small"
-                    fullWidth={false}
-                    accessibilityLabel={`View report for ${m.clientName}`}
-                  />
+                  <ChevronRight size={18} color={theme.colors.muted} />
                 </View>
               </Card>
-            );
-          })}
+            </Pressable>
+          ))}
         </View>
       )}
     </ScrollView>
@@ -270,15 +204,27 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   reportsList: {
-    gap: 12,
+    gap: 10,
   },
   meetingItemCard: {
-    padding: 16,
+    padding: 14,
   },
   itemHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(16,185,129,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontFamily: fonts.semibold,
+    fontSize: 14,
   },
   itemInfo: {
     flex: 1,
@@ -307,16 +253,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: 14,
     marginTop: 4,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
   },
 });
